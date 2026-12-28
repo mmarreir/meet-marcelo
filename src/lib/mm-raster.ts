@@ -7,15 +7,15 @@ const M_W = 24;
 const M_H = 32;
 const STEM_HALF_WIDTH = 4.4;
 const DIAGONAL_HALF_WIDTH = 4.0;
-const SHEAR = 0.26;
+const SHEAR = 0.28;
 const GRID_W = 64;
 const GRID_H = 46;
 
 const SEGMENTS: ReadonlyArray<{ a: [number, number]; b: [number, number]; halfWidth: number }> = [
   { a: [2, 0], b: [2, 31], halfWidth: STEM_HALF_WIDTH },
   { a: [21.5, 0], b: [21.5, 31], halfWidth: STEM_HALF_WIDTH },
-  { a: [2, 0], b: [12, 17], halfWidth: DIAGONAL_HALF_WIDTH },
-  { a: [21.5, 0], b: [12, 17], halfWidth: DIAGONAL_HALF_WIDTH },
+  { a: [2, 0], b: [12, 16], halfWidth: DIAGONAL_HALF_WIDTH },
+  { a: [21.5, 0], b: [12, 16], halfWidth: DIAGONAL_HALF_WIDTH },
 ];
 
 function distToSegment(
@@ -124,7 +124,7 @@ export const MM_RASTER: MmCell[] = [...lit]
     }
     // Grade by depth: boundary dark orange, majority mid-amber, cores yellow-white.
     const d = depth.get(key) ?? 1;
-    let light = d <= 1 ? 38 + h * 6 : d === 2 ? 52 + h * 6 : 62 + h * 5;
+    let light = d <= 1 ? 42 + h * 6 : d === 2 ? 54 + h * 6 : 64 + h * 5;
     if (d >= 2 && h > 0.95) light = 84;
     return { col, row, light: Math.round(light) };
   })
