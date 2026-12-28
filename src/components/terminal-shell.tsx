@@ -1,0 +1,265 @@
+"use client";
+
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
+import gsap from "gsap";
+import { Bootloader } from "@/components/bootloader";
+import { DotMatrixMM } from "@/components/dot-matrix-mm";
+import { ThreeMmHero } from "@/components/three-mm-hero";
+import { CertsTab } from "@/components/tabs/certs-tab";
+import { EducationTab } from "@/components/tabs/education-tab";
+import { ExperienceTab } from "@/components/tabs/experience-tab";
+import { ProjectsTab } from "@/components/tabs/projects-tab";
+import { SkillsTab } from "@/components/tabs/skills-tab";
+import { SummaryTab } from "@/components/tabs/summary-tab";
+
+const TABS = [
+  { id: "summary", label: "SUMMARY" },
+  { id: "experience", label: "EXPERIENCE" },
+  { id: "skills", label: "SKILLS" },
+  { id: "education", label: "EDUCATION" },
+  { id: "certs", label: "CERTS" },
+  { id: "projects", label: "PROJECTS" },
+] as const;
+
+type TabId = (typeof TABS)[number]["id"];
+
+function parseHash(hash: string): TabId | null {
+  const id = hash.replace(/^#/, "");
+  return TABS.some((tab) => tab.id === id) ? (id as TabId) : null;
+}
+
+function formatClock(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+function subscribeToClient() {
+  return () => {};
+}
+
+function subscribeToHash(callback: () => void) {
+  window.addEventListener("popstate", callback);
+  window.addEventListener("hashchange", callback);
+  return () => {
+    window.removeEventListener("popstate", callback);
+    window.removeEventListener("hashchange", callback);
+  };
+}
+
+function getHashTab(): TabId {
+  return parseHash(window.location.hash) ?? "summary";
+}
+
+export function TerminalShell() {
+  const mounted = useSyncExternalStore(subscribeToClient, () => true, () => false);
+  const hashTab = useSyncExternalStore(subscribeToHash, getHashTab, () => "summary" as TabId);
+  const [selectedTab, setSelectedTab] = useState<TabId | null>(null);
+  const [booted, setBooted] = useState(false);
+  const [clock, setClock] = useState("");
+  const activeTab = selectedTab ?? hashTab;
+  const panelRef = useRef<HTMLDivElement>(null);
+  const tabRefs = useRef<Array<HTMLAnchorElement | null>>([]);
+  const activeTabRef = useRef<TabId>("summary");
+  const animatedTabRef = useRef<TabId>("summary");
+
+  const selectTab = useCallback((id: TabId, options?: { focus?: boolean; push?: boolean }) => {
+    const previous = activeTabRef.current;
+    activeTabRef.current = id;
+    if (previous !== id && options?.push !== false) {
+      window.history.pushState(null, "", `#${id}`);
+    }
+    setSelectedTab(id);
+    if (options?.focus) {
+      const index = TABS.findIndex((tab) => tab.id === id);
+      tabRefs.current[index]?.focus();
+    }
+  }, []);
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (animatedTabRef.current === activeTab) return;
+    animatedTabRef.current = activeTab;
+    const panel = panelRef.current;
+    if (!panel) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      gsap.set(panel, { clearProps: "all" });
+      return;
+    }
+    gsap.fromTo(
+      panel,
+      { opacity: 0, y: 8 },
+      { opacity: 1, y: 0, duration: 0.24, ease: "power2.out", overwrite: true },
+    );
+  }, [activeTab]);
+
+  useEffect(() => {
+    const update = () => setClock(formatClock(new Date()));
+    update();
+    const interval = window.setInterval(update, 1000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    if (!booted) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key < "1" || event.key > "6") return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const tab = TABS[Number(event.key) - 1];
+      if (tab) selectTab(tab.id);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [booted, selectTab]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      activeTabRef.current = getHashTab();
+      setSelectedTab(null);
+    };
+    window.addEventListener("popstate", onHashChange);
+    window.addEventListener("hashchange", onHashChange);
+    return () => {
+      window.removeEventListener("popstate", onHashChange);
+      window.removeEventListener("hashchange", onHashChange);
+    };
+  }, []);
+
+  const onTabListKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const index = tabRefs.current.findIndex((tab) => tab === event.target);
+    if (index === -1) return;
+    let nextIndex: number;
+    switch (event.key) {
+      case "ArrowRight":
+      case "ArrowDown":
+        nextIndex = (index + 1) % TABS.length;
+        break;
+      case "ArrowLeft":
+      case "ArrowUp":
+        nextIndex = (index - 1 + TABS.length) % TABS.length;
+        break;
+      case "Home":
+        nextIndex = 0;
+        break;
+      case "End":
+        nextIndex = TABS.length - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    selectTab(TABS[nextIndex].id, { focus: true });
+  };
+
+  const activeContent =
+    activeTab === "summary" ? (
+      <SummaryTab />
+    ) : activeTab === "experience" ? (
+      <ExperienceTab />
+    ) : activeTab === "skills" ? (
+      <SkillsTab />
+    ) : activeTab === "education" ? (
+      <EducationTab />
+    ) : activeTab === "certs" ? (
+      <CertsTab />
+    ) : (
+      <ProjectsTab />
+    );
+
+  return (
+    <>
+      <div className="bezel relative flex h-[100dvh] flex-col overflow-hidden">
+        <ThreeMmHero active={booted && activeTab === "summary"} />
+        <div aria-hidden="true" className="vignette" />
+
+        <a
+          href="#panel"
+          className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-4 focus-visible:top-4 focus-visible:z-[60] focus-visible:border focus-visible:border-accent focus-visible:bg-accent focus-visible:px-4 focus-visible:py-3 focus-visible:text-sm focus-visible:font-semibold focus-visible:text-accent-foreground"
+        >
+          Skip to content
+        </a>
+
+        <header className="relative z-10 flex min-h-11 items-center gap-3 border-b border-border bg-[hsl(var(--background)/0.85)] px-4 py-2 sm:px-6">
+          <DotMatrixMM className="h-7 w-auto shrink-0" />
+          <p className="mono text-xs tracking-[0.2em] text-accent sm:text-sm">MARCELO // SOFTWARE ENGINEER</p>
+        </header>
+
+        <div
+          role="tablist"
+          aria-label="Portfolio sections"
+          className="relative z-10 flex overflow-x-auto border-b border-border bg-[hsl(var(--background)/0.85)]"
+          onKeyDown={onTabListKeyDown}
+        >
+          {TABS.map((tab, index) => {
+            const isActive = tab.id === activeTab;
+            return (
+              <a
+                key={tab.id}
+                ref={(element) => {
+                  tabRefs.current[index] = element;
+                }}
+                role="tab"
+                id={`tab-${tab.id}`}
+                href={`#${tab.id}`}
+                aria-selected={isActive}
+                aria-controls="panel"
+                tabIndex={isActive ? 0 : -1}
+                onClick={(event) => {
+                  event.preventDefault();
+                  selectTab(tab.id);
+                }}
+                className={`flex min-h-11 shrink-0 items-center border-r border-border px-4 py-3 text-xs tracking-wider transition-colors ${
+                  isActive
+                    ? "bg-accent text-accent-foreground"
+                    : "text-muted-foreground hover:text-accent"
+                }`}
+              >
+                [{index + 1}] {tab.label}
+              </a>
+            );
+          })}
+        </div>
+
+        <main
+          id="panel"
+          tabIndex={-1}
+          role="tabpanel"
+          aria-labelledby={`tab-${activeTab}`}
+          className="relative z-10 min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6"
+        >
+          <div ref={panelRef} className="panel mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8">
+            {activeContent}
+          </div>
+        </main>
+
+        <footer className="relative z-10 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 border-t border-border bg-[hsl(var(--background)/0.9)] px-4 py-2 text-xs sm:px-6">
+          <span className="text-green-400">SYS: ONLINE</span>
+          <span className="hidden sm:inline">HOST: meet-marcelo.vercel.app</span>
+          <span className="hidden sm:inline">KEYBOARD NAV: 1-6</span>
+          <span className="ml-auto tabular-nums">{clock}</span>
+        </footer>
+      </div>
+
+      {mounted && !booted ? <Bootloader onEnter={() => setBooted(true)} /> : null}
+    </>
+  );
+}
