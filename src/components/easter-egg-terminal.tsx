@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { Minus, X } from "lucide-react";
 import {
   certifications,
   currentExperience,
@@ -141,6 +141,60 @@ function lookup(parts: string[]): Node | null {
   return node;
 }
 
+const COMMANDS = [
+  "help",
+  "ls",
+  "cd",
+  "pwd",
+  "cat",
+  "head",
+  "tail",
+  "history",
+  "echo",
+  "whoami",
+  "date",
+  "open",
+  "clear",
+  "exit",
+  "quit",
+] as const;
+
+const PATH_COMMANDS = new Set(["cd", "cat", "head", "tail"]);
+
+function longestCommonPrefix(values: string[]): string {
+  if (values.length === 0) return "";
+  let prefix = values[0];
+  for (const value of values.slice(1)) {
+    let index = 0;
+    while (index < prefix.length && index < value.length && prefix[index] === value[index]) index += 1;
+    prefix = prefix.slice(0, index);
+    if (!prefix) break;
+  }
+  return prefix;
+}
+
+/**
+ * Candidates for a partial path, as display names (directories carry a
+ * trailing "/"). `partial` is resolved relative to `cwd`, including
+ * nested paths, "..", "." and "~". Returns null when the parent is not
+ * a directory; an empty array when nothing matches.
+ */
+function completePathCandidates(cwd: string[], partial: string, onlyDirs: boolean): string[] | null {
+  const lastSlash = partial.lastIndexOf("/");
+  const parentPart = lastSlash === -1 ? "" : partial.slice(0, lastSlash);
+  const base = lastSlash === -1 ? partial : partial.slice(lastSlash + 1);
+  const parent =
+    lastSlash === -1 ? cwd.slice() : resolvePath(cwd, parentPart === "" ? ["/"] : [parentPart]);
+  if (!parent) return null;
+  const node = lookup(parent);
+  if (!node || node.type !== "dir") return null;
+  const lowerBase = base.toLowerCase();
+  return Object.entries(node.children)
+    .filter(([name, child]) => name.toLowerCase().startsWith(lowerBase) && (!onlyDirs || child.type === "dir"))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, child]) => (child.type === "dir" ? `${name}/` : name));
+}
+
 function parseCount(args: string[]): { count: number; rest: string[] } {
   let count = 10;
   const rest = args.slice();
@@ -213,10 +267,18 @@ function dangerousReply(raw: string): string | null {
 
 export function EasterEggTerminal({
   open,
+  desktop = false,
+  minimized = false,
+  onMinimize,
+  onRestore,
   onClose,
   onOpenTab,
 }: {
   open: boolean;
+  desktop?: boolean;
+  minimized?: boolean;
+  onMinimize?: () => void;
+  onRestore?: () => void;
   onClose: () => void;
   onOpenTab?: (tab: TabIdValue) => void;
 }) {
@@ -231,8 +293,8 @@ export function EasterEggTerminal({
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (open) inputRef.current?.focus();
-  }, [open]);
+    if (open && !minimized) inputRef.current?.focus();
+  }, [open, minimized]);
 
   useEffect(() => {
     const node = scrollRef.current;
@@ -240,6 +302,20 @@ export function EasterEggTerminal({
   }, [lines]);
 
   if (!open) return null;
+
+  if (minimized) {
+    return (
+      <button
+        type="button"
+        onClick={onRestore}
+        aria-label="Expand SHELL panel"
+        aria-expanded={false}
+        className="fixed right-0 top-1/2 z-50 -translate-y-1/2 border border-r-0 border-border bg-[hsl(var(--background)/0.98)] px-2 py-4 text-xs font-semibold uppercase tracking-[0.2em] text-accent shadow-lg transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 [writing-mode:vertical-rl]"
+      >
+        SHELL
+      </button>
+    );
+  }
 
   const prompt = cwd.length === 0 ? "~" : `~/${cwd.join("/")}`;
   const displayPrompt = `marcelo@meet-marcelo:${prompt}$`;
@@ -375,7 +451,94 @@ export function EasterEggTerminal({
     }
   }
 
+  function completeCurrentToken(input: HTMLInputElement) {
+    const cursor = input.selectionStart ?? value.length;
+    const beforeCursor = value.slice(0, cursor);
+    const tokenMatch = beforeCursor.match(/(\S*)$/);
+    if (!tokenMatch) return;
+    const tokenStart = cursor - tokenMatch[1].length;
+    const afterMatch = value.slice(cursor).match(/^\S*/);
+    const tokenEnd = cursor + (afterMatch?.[0].length ?? 0);
+    const token = value.slice(tokenStart, tokenEnd);
+    const preceding = value.slice(0, tokenStart).trim().split(/\s+/).filter(Boolean);
+    const command = preceding[0];
+
+    const replaceToken = (replacement: string) => {
+      const next = value.slice(0, tokenStart) + replacement + value.slice(tokenEnd);
+      setValue(next);
+      const nextCursor = tokenStart + replacement.length;
+      requestAnimationFrame(() => {
+        inputRef.current?.focus();
+        inputRef.current?.setSelectionRange(nextCursor, nextCursor);
+      });
+    };
+
+    // First token: complete against the command whitelist.
+    if (tokenStart === 0) {
+      if (!token) return;
+      const candidates = COMMANDS.filter((entry) => entry.startsWith(token));
+      if (candidates.length === 0 || candidates.includes(token as (typeof COMMANDS)[number])) return;
+      if (candidates.length === 1) {
+        replaceToken(candidates[0]);
+        return;
+      }
+      const prefix = longestCommonPrefix([...candidates]);
+      if (prefix.length > token.length) replaceToken(prefix);
+      else append([...candidates]);
+      return;
+    }
+
+    // `open` completes tab names, not files.
+    if (command === "open") {
+      if (preceding.length !== 1 || !token) return;
+      const candidates = TAB_IDS.filter((entry) => entry.startsWith(token));
+      if (candidates.length === 0 || candidates.includes(token as TabIdValue)) return;
+      if (candidates.length === 1) {
+        replaceToken(candidates[0]);
+        return;
+      }
+      const prefix = longestCommonPrefix([...candidates]);
+      if (prefix.length > token.length) replaceToken(prefix);
+      else append([...candidates]);
+      return;
+    }
+
+    // Path commands complete against the virtual tree relative to cwd.
+    if (command && PATH_COMMANDS.has(command)) {
+      if (token.startsWith("-")) return;
+      // The value after "-n" for head/tail is a count, not a path.
+      if (preceding[preceding.length - 1] === "-n") return;
+      const candidates = completePathCandidates(cwd, token, command === "cd");
+      if (!candidates || candidates.length === 0) return;
+      // A directory candidate already ends in "/", so re-Tabbing it
+      // explores its children instead of re-completing the same name.
+      if (candidates.length === 1) {
+        const only = candidates[0];
+        if (only === token) return;
+        const lastSlash = token.lastIndexOf("/");
+        const parentPrefix = lastSlash === -1 ? "" : token.slice(0, lastSlash + 1);
+        replaceToken(parentPrefix + only);
+        return;
+      }
+      const baseNames = candidates.map((entry) => entry.replace(/\/$/, ""));
+      const prefix = longestCommonPrefix(baseNames);
+      const lastSlash = token.lastIndexOf("/");
+      const base = lastSlash === -1 ? token : token.slice(lastSlash + 1);
+      if (prefix.length > base.length) {
+        replaceToken(lastSlash === -1 ? prefix : token.slice(0, lastSlash + 1) + prefix);
+      } else {
+        append(candidates);
+      }
+      return;
+    }
+  }
+
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Tab" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      completeCurrentToken(event.currentTarget);
+      return;
+    }
     if (event.key === "Enter") {
       event.preventDefault();
       run(value);
@@ -416,23 +579,37 @@ export function EasterEggTerminal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center sm:p-6">
+    // Mobile: centered modal with a backdrop. Desktop (md+): a
+    // pointer-events-none frame so the page stays usable, with the
+    // panel docked right, between the header/tab bar and the footer.
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center sm:p-6 md:top-[88px] md:bottom-11 md:right-0 md:left-auto md:items-stretch md:justify-end md:bg-transparent md:p-0 md:pointer-events-none">
       <div
         role="dialog"
-        aria-modal="true"
+        aria-modal={desktop ? undefined : true}
         aria-label="Easter egg terminal"
-        className="panel flex h-[70dvh] w-full max-w-3xl flex-col bg-[hsl(var(--background)/0.98)] p-4"
+        className="panel pointer-events-auto flex h-[70dvh] w-full max-w-3xl flex-col bg-[hsl(var(--background)/0.98)] p-4 md:h-full md:w-[420px] md:max-w-[440px]"
       >
         <div className="mb-3 flex items-center justify-between gap-3">
           <p className="mono text-xs uppercase tracking-[0.2em] text-accent">SHELL - READ ONLY</p>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close terminal"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center border border-border text-muted-foreground transition-colors hover:border-accent/70 hover:text-accent"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onMinimize}
+              aria-label="Minimize terminal"
+              aria-expanded={true}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center border border-border text-muted-foreground transition-colors hover:border-accent/70 hover:text-accent"
+            >
+              <Minus className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close terminal"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center border border-border text-muted-foreground transition-colors hover:border-accent/70 hover:text-accent"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed">
           {lines.map((line) => (

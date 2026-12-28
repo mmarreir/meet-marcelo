@@ -57,13 +57,28 @@ function getHashTab(): TabId {
   return parseHash(window.location.hash) ?? "summary";
 }
 
+const DESKTOP_QUERY = "(min-width: 768px)";
+
+function subscribeToDesktop(callback: () => void) {
+  const mediaQuery = window.matchMedia(DESKTOP_QUERY);
+  mediaQuery.addEventListener("change", callback);
+  return () => mediaQuery.removeEventListener("change", callback);
+}
+
+function getIsDesktop(): boolean {
+  return window.matchMedia(DESKTOP_QUERY).matches;
+}
+
 export function TerminalShell() {
   const mounted = useSyncExternalStore(subscribeToClient, () => true, () => false);
+  const isDesktop = useSyncExternalStore(subscribeToDesktop, getIsDesktop, () => false);
   const hashTab = useSyncExternalStore(subscribeToHash, getHashTab, () => "summary" as TabId);
   const [selectedTab, setSelectedTab] = useState<TabId | null>(null);
   const [booted, setBooted] = useState(false);
   const [shellOpen, setShellOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
+  const [shellMinimized, setShellMinimized] = useState(false);
+  const [askMinimized, setAskMinimized] = useState(false);
   const [clock, setClock] = useState("");
   const activeTab = selectedTab ?? hashTab;
   const panelRef = useRef<HTMLDivElement>(null);
@@ -95,6 +110,50 @@ export function TerminalShell() {
     }
     animatePanelOut(panelRef.current, () => { setSelectedTab(id); requestAnimationFrame(() => panelRef.current && animatePanelIn(panelRef.current)); });
   }, []);
+
+  // Only one side panel at a time. Opening a panel always expands it;
+  // minimizing keeps it mounted as a right-edge rail; closing unmounts it.
+  const openShell = useCallback(() => {
+    setAskOpen(false);
+    setAskMinimized(false);
+    setShellMinimized(false);
+    setShellOpen(true);
+  }, []);
+
+  const openAsk = useCallback(() => {
+    setShellOpen(false);
+    setShellMinimized(false);
+    setAskMinimized(false);
+    setAskOpen(true);
+  }, []);
+
+  const closeShell = useCallback(() => {
+    setShellOpen(false);
+    setShellMinimized(false);
+  }, []);
+
+  const closeAsk = useCallback(() => {
+    setAskOpen(false);
+    setAskMinimized(false);
+  }, []);
+
+  const toggleShell = useCallback(() => {
+    if (shellMinimized) {
+      setShellMinimized(false);
+      return;
+    }
+    if (shellOpen) closeShell();
+    else openShell();
+  }, [shellMinimized, shellOpen, closeShell, openShell]);
+
+  const toggleAsk = useCallback(() => {
+    if (askMinimized) {
+      setAskMinimized(false);
+      return;
+    }
+    if (askOpen) closeAsk();
+    else openAsk();
+  }, [askMinimized, askOpen, closeAsk, openAsk]);
 
   useEffect(() => {
     activeTabRef.current = activeTab;
@@ -151,8 +210,8 @@ export function TerminalShell() {
     if (!booted) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        if (shellOpen) setShellOpen(false);
-        else if (askOpen) setAskOpen(false);
+        if (shellOpen) closeShell();
+        else if (askOpen) closeAsk();
         return;
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -166,16 +225,19 @@ export function TerminalShell() {
           target.isContentEditable);
       if (isField && !shellOpen) return;
       event.preventDefault();
-      if (shellOpen) {
-        setShellOpen(false);
+      // Backtick restores a minimized SHELL, toggles an expanded one, and
+      // opens (and expands) it otherwise — always closing ASK.
+      if (shellMinimized) {
+        setShellMinimized(false);
+      } else if (shellOpen) {
+        closeShell();
       } else {
-        setAskOpen(false);
-        setShellOpen(true);
+        openShell();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [booted, shellOpen, askOpen]);
+  }, [booted, shellOpen, askOpen, shellMinimized, closeShell, closeAsk, openShell]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -232,7 +294,12 @@ export function TerminalShell() {
     <>
       <div
         className="bezel relative flex h-[100dvh] flex-col overflow-hidden"
-        inert={mounted && (!booted || shellOpen || askOpen)}
+        // Desktop side panels are non-modal: the page stays usable.
+        // Mobile modals (and pre-boot) still inert the bezel.
+        inert={
+          mounted &&
+          (!booted || (!isDesktop && !shellMinimized && !askMinimized && (shellOpen || askOpen)))
+        }
       >
         <PhosphorBackground active={booted && activeTab === "summary"} />
         <div aria-hidden="true" className="vignette" />
@@ -344,10 +411,7 @@ export function TerminalShell() {
           <button
             type="button"
             aria-pressed={shellOpen}
-            onClick={() => {
-              setAskOpen(false);
-              setShellOpen((current) => !current);
-            }}
+            onClick={toggleShell}
             className={`pressable inline-flex min-h-11 items-center border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
               shellOpen
                 ? "border-accent bg-accent text-accent-foreground"
@@ -359,10 +423,7 @@ export function TerminalShell() {
           <button
             type="button"
             aria-pressed={askOpen}
-            onClick={() => {
-              setShellOpen(false);
-              setAskOpen((current) => !current);
-            }}
+            onClick={toggleAsk}
             className={`pressable inline-flex min-h-11 items-center border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
               askOpen
                 ? "border-accent bg-accent text-accent-foreground"
@@ -378,10 +439,14 @@ export function TerminalShell() {
       {booted && shellOpen ? (
         <EasterEggTerminal
           open
-          onClose={() => setShellOpen(false)}
+          desktop={isDesktop}
+          minimized={shellMinimized}
+          onMinimize={() => setShellMinimized(true)}
+          onRestore={() => setShellMinimized(false)}
+          onClose={closeShell}
           onOpenTab={(id) => {
             selectTab(id);
-            setShellOpen(false);
+            closeShell();
           }}
         />
       ) : null}
@@ -389,10 +454,14 @@ export function TerminalShell() {
       {booted && askOpen ? (
         <AskPanel
           open
-          onClose={() => setAskOpen(false)}
+          desktop={isDesktop}
+          minimized={askMinimized}
+          onMinimize={() => setAskMinimized(true)}
+          onRestore={() => setAskMinimized(false)}
+          onClose={closeAsk}
           onNavigate={(id) => {
             selectTab(id);
-            setAskOpen(false);
+            closeAsk();
           }}
         />
       ) : null}
