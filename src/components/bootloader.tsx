@@ -6,11 +6,12 @@ import { MmLogo } from "@/components/mm-logo";
 const BOOT_LINES = [
   "$ mm --boot",
   "loading skills: c++ bazel grpc protobuf … ok",
-  "mcp: disabled. no, really.",
-  "claude code: loaded — yes, i did the certs",
   "ready.",
 ] as const;
 const LINE_INTERVAL_MS = 160;
+const PIXEL_COLS = 40;
+const PIXEL_ROWS = 4;
+const AUTO_ENTER_MS = 1000;
 
 export function Bootloader({ onEnter }: { onEnter: () => void }) {
   const [linesShown, setLinesShown] = useState(0);
@@ -19,6 +20,10 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
   const onEnterRef = useRef(onEnter);
   const enterRef = useRef<() => void>(() => {});
   const enterButtonRef = useRef<HTMLButtonElement>(null);
+  const columnsFilled =
+    linesShown >= BOOT_LINES.length
+      ? PIXEL_COLS
+      : Math.round((linesShown / BOOT_LINES.length) * PIXEL_COLS);
 
   useEffect(() => {
     onEnterRef.current = onEnter;
@@ -33,6 +38,14 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
   useEffect(() => {
     let interval: ReturnType<typeof setInterval> | undefined;
     let reduced: ReturnType<typeof setTimeout> | undefined;
+    let autoEnter: ReturnType<typeof setTimeout> | undefined;
+
+    const clearAutoEnter = () => {
+      if (autoEnter !== undefined) {
+        clearTimeout(autoEnter);
+        autoEnter = undefined;
+      }
+    };
 
     const enter = () => {
       if (enteredRef.current) return;
@@ -40,6 +53,7 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
       if (interval !== undefined) {
         clearInterval(interval);
       }
+      clearAutoEnter();
       window.removeEventListener("keydown", handleKeyDown);
       onEnterRef.current();
     };
@@ -48,12 +62,18 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
       enter();
     };
 
+    const scheduleAutoEnter = () => {
+      clearAutoEnter();
+      autoEnter = setTimeout(enter, AUTO_ENTER_MS);
+    };
+
     enterRef.current = enter;
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       reduced = setTimeout(() => {
         setLinesShown(BOOT_LINES.length);
         setShowEnter(true);
+        scheduleAutoEnter();
       }, 0);
     } else {
       let count = 0;
@@ -65,6 +85,7 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
             clearInterval(interval);
           }
           setShowEnter(true);
+          scheduleAutoEnter();
         }
       }, LINE_INTERVAL_MS);
     }
@@ -78,6 +99,7 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
       if (reduced !== undefined) {
         clearTimeout(reduced);
       }
+      clearAutoEnter();
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
@@ -113,23 +135,34 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
             <MmLogo animated className="mm-glitch-slice h-auto w-[min(78vw,460px)]" />
           </div>
         </div>
-        <div className="flex min-h-[7.5rem] w-full flex-col gap-1 text-left text-sm leading-6">
+        <div className="flex min-h-[5rem] w-full flex-col gap-1 text-left text-sm leading-6">
           {BOOT_LINES.slice(0, linesShown).map((line) => (
             <p key={line}>{line}</p>
           ))}
         </div>
-        <div aria-hidden="true" className="flex w-full gap-2">
-          {BOOT_LINES.map((_, index) => (
-            <div
-              key={index}
-              className="h-2 flex-1 border border-[hsl(38_100%_62%/0.35)]"
-            >
+        <div
+          aria-hidden="true"
+          className="grid w-full gap-[2px]"
+          style={{ gridTemplateColumns: `repeat(${PIXEL_COLS}, minmax(0, 1fr))` }}
+        >
+          {Array.from({ length: PIXEL_ROWS * PIXEL_COLS }, (_, index) => {
+            const col = index % PIXEL_COLS;
+            const filled = col < columnsFilled;
+            const leading =
+              filled && col === columnsFilled - 1 && columnsFilled < PIXEL_COLS;
+            return (
               <div
-                className="boot-segment-fill h-full bg-[hsl(38_100%_62%)]"
-                style={{ width: index < linesShown ? "100%" : "0%" }}
+                key={index}
+                className={
+                  "aspect-square rounded-none border " +
+                  (filled
+                    ? "border-[hsl(38_100%_62%/0.9)] bg-[hsl(38_100%_62%)]"
+                    : "border-[hsl(38_100%_62%/0.18)] bg-[hsl(38_100%_62%/0.04)]") +
+                  (leading ? " mm-pixel-leading" : "")
+                }
               />
-            </div>
-          ))}
+            );
+          })}
         </div>
         {showEnter ? (
           <button

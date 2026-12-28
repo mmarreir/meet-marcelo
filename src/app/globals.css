@@ -123,8 +123,31 @@ body {
   animation: mm-boot 120ms ease-out both;
 }
 
-.boot-segment-fill {
-  transition: width 90ms var(--ease-out);
+.mm-pixel-leading {
+  background-color: hsl(38 100% 74%);
+  box-shadow:
+    0 0 10px hsl(38 100% 62% / 0.9),
+    0 0 22px hsl(38 100% 62% / 0.45);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mm-pixel-leading {
+    animation: mm-pixel-flicker 160ms steps(2, end) infinite;
+  }
+}
+
+@keyframes mm-pixel-flicker {
+  0%,
+  100% {
+    background-color: hsl(38 100% 74%);
+    box-shadow:
+      0 0 10px hsl(38 100% 62% / 0.9),
+      0 0 22px hsl(38 100% 62% / 0.45);
+  }
+  50% {
+    background-color: hsl(38 100% 62%);
+    box-shadow: 0 0 4px hsl(38 100% 62% / 0.5);
+  }
 }
 
 .mm-glitch-slice {
@@ -275,8 +298,8 @@ body {
     opacity: 1 !important;
   }
 
-  .boot-segment-fill {
-    transition: none !important;
+  .mm-pixel-leading {
+    animation: none !important;
   }
 
   .mm-glitch-slice {
