@@ -45,7 +45,7 @@ const addCell = (col: number, row: number) => {
   if (col >= 0 && col < GRID_W && row >= 0 && row < GRID_H) lit.add(`${col},${row}`);
 };
 
-for (const [offsetCol, offsetRow] of [[2, 1], [26, 11]] as const) {
+for (const [offsetCol, offsetRow] of [[2, 1], [20, 11]] as const) {
   for (let row = 0; row < M_H; row += 1) {
     const shear = (M_H - 1 - row) * SHEAR;
     for (let col = 0; col < M_W; col += 1) {
@@ -77,16 +77,12 @@ for (const row of [2, 6, 9, 13, 16, 20, 23, 27, 30, 34, 38, 42]) {
   const leftRun = 3 + Math.floor(hash(row, 7) * 5);
   const rightRun = 3 + Math.floor(hash(row, 13) * 5);
   for (let c = min - leftRun - 1; c < min - 1; c += 1) {
-    if (hash(c, row) > 0.35) {
-      addCell(c, row);
-      trails.add(`${c},${row}`);
-    }
+    addCell(c, row);
+    trails.add(`${c},${row}`);
   }
   for (let c = max + 2; c <= max + rightRun + 1; c += 1) {
-    if (hash(c, row) > 0.35) {
-      addCell(c, row);
-      trails.add(`${c},${row}`);
-    }
+    addCell(c, row);
+    trails.add(`${c},${row}`);
   }
 }
 
@@ -115,8 +111,8 @@ export const MM_RASTER: MmCell[] = [...lit]
     }
     // Grade by depth: boundary dark orange, majority mid-amber, cores yellow-white.
     const d = depth.get(key) ?? 1;
-    let light = d <= 1 ? 38 + h * 7 : d === 2 ? 54 + h * 7 : 66 + h * 6;
-    if (d >= 2 && h > 0.94) light = 86;
+    let light = d <= 1 ? 38 + h * 6 : d === 2 ? 52 + h * 6 : 62 + h * 5;
+    if (d >= 2 && h > 0.95) light = 84;
     return { col, row, light: Math.round(light) };
   })
   .sort((a, b) => a.row - b.row || a.col - b.col);

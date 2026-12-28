@@ -11,7 +11,6 @@ import {
 import gsap from "gsap";
 import { Bootloader } from "@/components/bootloader";
 import { MmHero } from "@/components/mm-hero";
-import { MmLogo } from "@/components/mm-logo";
 import { CertsTab } from "@/components/tabs/certs-tab";
 import { EducationTab } from "@/components/tabs/education-tab";
 import { ExperienceTab } from "@/components/tabs/experience-tab";
@@ -206,7 +205,13 @@ export function TerminalShell() {
         </a>
 
         <header className="relative z-10 flex min-h-11 items-center gap-3 border-b border-border bg-[hsl(var(--background)/0.85)] px-4 py-2 sm:px-6">
-          <MmLogo className="h-9 w-auto shrink-0" />
+          <span
+            aria-hidden="true"
+            className="mono shrink-0 text-xl font-bold leading-none text-accent"
+            style={{ textShadow: "0 0 8px hsl(32 100% 50% / 0.8), 0 0 24px hsl(30 100% 45% / 0.45)" }}
+          >
+            MM
+          </span>
           <h1 className="mono text-xs tracking-[0.2em] text-accent sm:text-sm">MARCELO // SOFTWARE ENGINEER</h1>
         </header>
 

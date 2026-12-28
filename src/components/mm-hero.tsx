@@ -31,7 +31,7 @@ export function MmHero({ active }: { active: boolean }) {
       className="pointer-events-none fixed inset-0 z-0 flex items-center justify-end overflow-hidden pr-4 sm:pr-10"
       style={{ filter: "brightness(1.15) saturate(1.1)" }}
     >
-      <MmLogo className="h-auto w-[min(72vw,580px)] opacity-65" />
+      <MmLogo className="h-auto w-[min(60vw,500px)] opacity-40" />
     </div>
   );
 }
