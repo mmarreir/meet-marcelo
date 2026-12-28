@@ -134,6 +134,10 @@ body {
   animation: mm-boot 120ms ease-out both;
 }
 
+.mm-cell {
+  animation: mm-boot 120ms ease-out both;
+}
+
 .skill-chip-progress {
   animation: skillBorderFill var(--hold-ms, 260ms) linear forwards;
 }
@@ -181,12 +185,14 @@ body {
   }
 
   .mm-dot,
+  .mm-cell,
   .dot-grid,
   .scanlines {
     animation: none !important;
   }
 
-  .mm-dot {
+  .mm-dot,
+  .mm-cell {
     opacity: 1 !important;
   }
 

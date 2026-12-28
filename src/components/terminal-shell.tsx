@@ -10,8 +10,8 @@ import {
 } from "react";
 import gsap from "gsap";
 import { Bootloader } from "@/components/bootloader";
-import { DotMatrixMM } from "@/components/dot-matrix-mm";
-import { ThreeMmHero } from "@/components/three-mm-hero";
+import { MmHero } from "@/components/mm-hero";
+import { MmLogo } from "@/components/mm-logo";
 import { CertsTab } from "@/components/tabs/certs-tab";
 import { EducationTab } from "@/components/tabs/education-tab";
 import { ExperienceTab } from "@/components/tabs/experience-tab";
@@ -191,7 +191,7 @@ export function TerminalShell() {
         className="bezel relative flex h-[100dvh] flex-col overflow-hidden"
         inert={mounted && !booted}
       >
-        <ThreeMmHero active={booted && activeTab === "summary"} />
+        <MmHero active={booted && activeTab === "summary"} />
         <div aria-hidden="true" className="vignette" />
 
         <a
@@ -206,7 +206,7 @@ export function TerminalShell() {
         </a>
 
         <header className="relative z-10 flex min-h-11 items-center gap-3 border-b border-border bg-[hsl(var(--background)/0.85)] px-4 py-2 sm:px-6">
-          <DotMatrixMM className="h-7 w-auto shrink-0" />
+          <MmLogo className="h-7 w-auto shrink-0" />
           <h1 className="mono text-xs tracking-[0.2em] text-accent sm:text-sm">MARCELO // SOFTWARE ENGINEER</h1>
         </header>
 

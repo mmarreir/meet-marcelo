@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { MM_COLS, MM_DOTS, MM_ROWS } from "@/lib/mm-grid";
+import { MM_GRID_H, MM_GRID_W, MM_RASTER } from "@/lib/mm-raster";
 
 export const size = {
   width: 180,
@@ -8,9 +8,8 @@ export const size = {
 
 export const contentType = "image/png";
 
-const DOT_SET = new Set(MM_DOTS.map((dot) => `${dot.col},${dot.row}`));
-const DOT_SIZE = 10;
-const GAP = 3;
+const CELL = new Map(MM_RASTER.map((cell) => [`${cell.col},${cell.row}`, cell.light]));
+const DOT_SIZE = 3;
 
 export default function AppleIcon() {
   return new ImageResponse(
@@ -26,27 +25,18 @@ export default function AppleIcon() {
           borderRadius: 40,
         }}
       >
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: GAP,
-          }}
-        >
-          {Array.from({ length: MM_ROWS }, (_, row) => (
-            <div key={row} style={{ display: "flex", gap: GAP }}>
-              {Array.from({ length: MM_COLS }, (_, col) => {
-                const filled = DOT_SET.has(`${col},${row}`);
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          {Array.from({ length: MM_GRID_H }, (_, row) => (
+            <div key={row} style={{ display: "flex" }}>
+              {Array.from({ length: MM_GRID_W }, (_, col) => {
+                const light = CELL.get(`${col},${row}`);
                 return (
                   <div
                     key={col}
                     style={{
                       width: DOT_SIZE,
                       height: DOT_SIZE,
-                      borderRadius: "50%",
-                      backgroundColor: filled
-                        ? "hsl(38 100% 62%)"
-                        : "transparent",
+                      backgroundColor: light ? `hsl(38 100% ${light}%)` : "transparent",
                     }}
                   />
                 );

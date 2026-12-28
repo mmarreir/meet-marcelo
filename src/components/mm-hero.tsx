@@ -1,0 +1,36 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import gsap from "gsap";
+import { MmLogo } from "@/components/mm-logo";
+
+export function MmHero({ active }: { active: boolean }) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap || !active) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!window.matchMedia("(pointer: fine)").matches) return;
+    const xTo = gsap.quickTo(wrap, "x", { duration: 0.6, ease: "power2.out" });
+    const yTo = gsap.quickTo(wrap, "y", { duration: 0.6, ease: "power2.out" });
+    const onPointerMove = (event: PointerEvent) => {
+      xTo(((event.clientX / window.innerWidth) - 0.5) * 36);
+      yTo(((event.clientY / window.innerHeight) - 0.5) * 24);
+    };
+    window.addEventListener("pointermove", onPointerMove);
+    return () => window.removeEventListener("pointermove", onPointerMove);
+  }, [active]);
+
+  if (!active) return null;
+
+  return (
+    <div
+      ref={wrapRef}
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center overflow-hidden"
+    >
+      <MmLogo className="h-auto w-[min(88vw,760px)] opacity-90" />
+    </div>
+  );
+}
