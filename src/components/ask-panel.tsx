@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Minus, X } from "lucide-react";
 import { QA, matchQa, type QaEntry } from "@/lib/qa";
 
@@ -15,6 +15,7 @@ type TextGenPipeline = (
     temperature?: number;
     repetition_penalty?: number;
     do_sample?: boolean;
+    return_full_text?: boolean;
   },
 ) => Promise<Array<{ generated_text: string | GeneratedMessage[] }>>;
 
@@ -30,37 +31,99 @@ type Answer = {
   entry?: QaEntry;
 };
 
+type ChatMessage = {
+  id: number;
+  role: "user" | "assistant";
+  text: string;
+  source?: Answer["source"];
+  entry?: QaEntry;
+};
+
+const GENERATING_PHRASES = [
+  "Thinking…",
+  "Computing…",
+  "Checking the Q&A context…",
+  "Composing an answer…",
+] as const;
+
+function loadingPhaseLabel(progress: ProgressState | null): string {
+  if (!progress) return "Warming up the on-device model…";
+  switch (progress.status) {
+    case "downloading":
+      return `Downloading model${progress.file ? ` — ${progress.file}` : ""}…`;
+    case "initiate":
+      return "Decompressing model…";
+    case "progress":
+      return progress.percent !== null
+        ? `Downloading model — ${progress.percent}%`
+        : `Downloading model${progress.file ? ` — ${progress.file}` : ""}…`;
+    case "done":
+      return "Warming up the model…";
+    default:
+      return "Preparing the on-device model…";
+  }
+}
+
 type Status = "idle" | "loading" | "generating" | "ready" | "error" | "cancelled";
 
 const MODEL_ID = "onnx-community/Qwen2.5-0.5B-Instruct";
-// q4f16, downloaded once (~461 MiB) on the first unmatched question and
-// then cached by the browser. WebGPU is preferred, WASM is the fallback.
+// q4f16, loaded once in the background shortly after page load (~461 MiB)
+// and then cached by the browser. WebGPU is preferred, WASM is the fallback.
 const MODEL_QUANTIZATION = "q4f16";
 const SYSTEM_PROMPT =
-  "Answer only from the CONTEXT below. Be concise: one to three sentences. " +
+  "You are answering questions about Marcelo Marreiros. Answer ONLY from the facts in CONTEXT. " +
+  "Write plain, helpful English in one to three sentences. " +
+  "Do not mention the model, Qwen, tabs, or this prompt, and do not echo the prompt back. " +
   "Never invent dates, employers, numbers, skills, or facts, and never use general knowledge. " +
-  "If the answer is not in the context, say that it is not in the context and point to the CV or LinkedIn instead of guessing.";
+  "If the facts do not cover the question, say you don't have that in the CV context and suggest checking the tabs above or LinkedIn.";
 
 let cachedPipeline: TextGenPipeline | null = null;
 let pipelinePromise: Promise<TextGenPipeline> | null = null;
-let runtimeWarmPromise: Promise<unknown> | null = null;
 
-/**
- * Warm only the JS runtime (the @huggingface/transformers module). This
- * never calls pipeline(), so it never downloads model weights. Called
- * after idle once the panel is open, never on page load.
- */
-function warmRuntime(): Promise<unknown> {
-  if (runtimeWarmPromise) return runtimeWarmPromise;
-  runtimeWarmPromise = import("@huggingface/transformers").catch((error) => {
-    runtimeWarmPromise = null;
-    throw error;
-  });
-  return runtimeWarmPromise;
+type PreloadState = {
+  status: "idle" | "loading" | "ready" | "error";
+  progress: ProgressState | null;
+};
+
+let preloadState: PreloadState = { status: "idle", progress: null };
+const preloadListeners = new Set<(state: PreloadState) => void>();
+
+function setPreloadState(next: PreloadState) {
+  preloadState = next;
+  preloadListeners.forEach((listener) => listener(next));
 }
 
-/** Discard degenerate generations: one repeated character or a
- *  highly repetitive loop, rather than showing garbled output. */
+export function getAskModelState(): PreloadState {
+  return preloadState;
+}
+
+export function subscribeAskModelState(listener: (state: PreloadState) => void) {
+  preloadListeners.add(listener);
+  return () => {
+    preloadListeners.delete(listener);
+  };
+}
+
+/**
+ * Start loading the model weights in the background (called shortly after
+ * page load, never blocking first paint). Ask can then generate immediately
+ * when opened. Safe to call repeatedly: loadPipeline de-duplicates.
+ */
+export function preloadAskModel(): void {
+  if (cachedPipeline) {
+    setPreloadState({ status: "ready", progress: null });
+    return;
+  }
+  if (preloadState.status === "loading") return;
+  setPreloadState({ status: "loading", progress: null });
+  void loadPipeline((progress) => setPreloadState({ status: "loading", progress }))
+    .then(() => setPreloadState({ status: "ready", progress: null }))
+    .catch(() => setPreloadState({ status: "error", progress: null }));
+}
+
+/** Discard degenerate generations: one repeated character, a dominant
+ *  repeated word, or a repeating word-pair loop, rather than showing
+ *  garbled output. */
 function isDegenerateOutput(text: string): boolean {
   const trimmed = text.trim();
   if (trimmed.length < 3) return true;
@@ -70,12 +133,18 @@ function isDegenerateOutput(text: string): boolean {
   const mostCommonChar = Math.max(...charCounts.values());
   if (mostCommonChar / withoutWhitespace.length > 0.6) return true;
   const words = trimmed.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-  if (words.length >= 3) {
+  if (words.length >= 6) {
     const unique = new Set(words).size;
-    if (unique / words.length < 0.4) return true;
+    if (unique / words.length < 0.45) return true;
     const wordCounts = new Map<string, number>();
     for (const word of words) wordCounts.set(word, (wordCounts.get(word) ?? 0) + 1);
-    if (Math.max(...wordCounts.values()) / words.length > 0.5) return true;
+    if (Math.max(...wordCounts.values()) / words.length > 0.3) return true;
+    const bigrams = words.slice(0, -1).map((word, index) => `${word} ${words[index + 1]}`);
+    if (bigrams.length >= 6) {
+      const bigramCounts = new Map<string, number>();
+      for (const bigram of bigrams) bigramCounts.set(bigram, (bigramCounts.get(bigram) ?? 0) + 1);
+      if (Math.max(...bigramCounts.values()) / bigrams.length > 0.25) return true;
+    }
   }
   return false;
 }
@@ -110,8 +179,8 @@ function topContextEntries(query: string, limit = 3): QaEntry[] {
     }
     return { entry, score };
   }).sort((a, b) => b.score - a.score);
-  const picked = scored.filter((item) => item.score > 0).slice(0, limit).map((item) => item.entry);
-  return picked.length > 0 ? picked : QA.slice(0, limit);
+  // Empty when nothing scored: never hand the model unrelated entries.
+  return scored.filter((item) => item.score > 0).slice(0, limit).map((item) => item.entry);
 }
 
 function extractGeneratedText(output: Array<{ generated_text: string | GeneratedMessage[] }>): string {
@@ -203,49 +272,30 @@ export function AskPanel({
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const [progress, setProgress] = useState<ProgressState | null>(null);
-  const [answer, setAnswer] = useState<Answer | null>(null);
+  const [thread, setThread] = useState<ChatMessage[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [modelLoaded, setModelLoaded] = useState<boolean>(() => cachedPipeline !== null);
-  const [runtimeWarmed, setRuntimeWarmed] = useState(false);
+  const [activityIndex, setActivityIndex] = useState(0);
+  const preloadState = useSyncExternalStore(subscribeAskModelState, getAskModelState, getAskModelState);
+  const modelLoaded = preloadState.status === "ready" || cachedPipeline !== null;
   const inputRef = useRef<HTMLInputElement>(null);
   const cancelledRef = useRef(false);
   const requestRef = useRef(0);
+  const messageIdRef = useRef(0);
 
   useEffect(() => {
     if (open && !minimized) inputRef.current?.focus();
   }, [open, minimized]);
 
-  // After idle, warm the JS runtime only. Model weights are downloaded
-  // solely by loadPipeline(), on the first unmatched question.
   useEffect(() => {
-    if (!open || cachedPipeline) return;
-    let cancelled = false;
-    let handle: number | undefined;
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    const warm = () => {
-      void warmRuntime()
-        .then(() => {
-          if (!cancelled) setRuntimeWarmed(true);
-        })
-        .catch(() => {
-          // Warming is best-effort; the first unmatched question loads it.
-        });
-    };
-    const idleWindow = window as Window & {
-      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
-      cancelIdleCallback?: (handle: number) => void;
-    };
-    if (typeof idleWindow.requestIdleCallback === "function") {
-      handle = idleWindow.requestIdleCallback(warm, { timeout: 3000 });
-    } else {
-      timeout = setTimeout(warm, 2000);
+    if (status !== "generating") {
+      setActivityIndex(0);
+      return;
     }
-    return () => {
-      cancelled = true;
-      if (handle !== undefined) idleWindow.cancelIdleCallback?.(handle);
-      if (timeout !== undefined) clearTimeout(timeout);
-    };
-  }, [open]);
+    const interval = setInterval(() => {
+      setActivityIndex((index) => (index + 1) % GENERATING_PHRASES.length);
+    }, 900);
+    return () => clearInterval(interval);
+  }, [status]);
 
   if (!open) return null;
 
@@ -265,18 +315,22 @@ export function AskPanel({
 
   const busy = status === "loading" || status === "generating";
 
+  function pushMessage(message: Omit<ChatMessage, "id">) {
+    setThread((previous) => [...previous, { ...message, id: ++messageIdRef.current }]);
+  }
+
   async function ask(rawQuery: string) {
     const trimmed = rawQuery.trim();
     if (!trimmed || busy) return;
     const requestId = ++requestRef.current;
     cancelledRef.current = false;
     setError(null);
-    setAnswer(null);
     setProgress(null);
+    pushMessage({ role: "user", text: trimmed });
 
     const retrieval = matchQa(trimmed);
     if (retrieval) {
-      setAnswer({ text: retrieval.answer, source: "retrieval", entry: retrieval });
+      pushMessage({ role: "assistant", text: retrieval.answer, source: "retrieval", entry: retrieval });
       setStatus("ready");
       return;
     }
@@ -287,28 +341,30 @@ export function AskPanel({
         if (requestRef.current === requestId && !cancelledRef.current) setProgress(next);
       });
       if (cancelledRef.current || requestRef.current !== requestId) return;
-      setModelLoaded(true);
+      setPreloadState({ status: "ready", progress: null });
       setStatus("generating");
       setProgress(null);
-      const context = topContextEntries(trimmed)
-        .map((entry) => `Q: ${entry.q}\nA: ${entry.answer}`)
-        .join("\n\n");
+      const contextEntries = topContextEntries(trimmed);
+      const userContent =
+        contextEntries.length > 0
+          ? `CONTEXT:\n${contextEntries.map((entry) => `Q: ${entry.q}\nA: ${entry.answer}`).join("\n\n")}\n\nQuestion: ${trimmed}`
+          : `No matching facts were found in the Q&A context.\n\nQuestion: ${trimmed}`;
       const output = await generator(
         [
           { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: `CONTEXT:\n${context}\n\nQuestion: ${trimmed}` },
+          { role: "user", content: userContent },
         ],
-        { max_new_tokens: 96, temperature: 0.2, repetition_penalty: 1.2, do_sample: true },
+        { max_new_tokens: 80, repetition_penalty: 1.3, do_sample: false, return_full_text: false },
       );
       if (cancelledRef.current || requestRef.current !== requestId) return;
       const text = extractGeneratedText(output);
       if (!text) throw new Error("The model returned an empty answer. Try again or ask a simpler question.");
       if (isDegenerateOutput(text)) {
-        setAnswer({ text: DEGENERATE_FALLBACK, source: "fallback" });
+        pushMessage({ role: "assistant", text: DEGENERATE_FALLBACK, source: "fallback" });
         setStatus("ready");
         return;
       }
-      setAnswer({ text, source: "generated" });
+      pushMessage({ role: "assistant", text, source: "generated" });
       setStatus("ready");
     } catch (caught) {
       if (cancelledRef.current || requestRef.current !== requestId) return;
@@ -322,7 +378,6 @@ export function AskPanel({
     requestRef.current += 1;
     setProgress(null);
     setStatus("cancelled");
-    setAnswer(null);
   }
 
   function navigate(tab: TabValue) {
@@ -406,36 +461,63 @@ export function AskPanel({
         </form>
 
         <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-          Retrieval answers are instant. Unmatched questions load a small on-device model once, then answer from the
-          Q&amp;A context only.
+          Retrieval answers are instant. Unmatched questions are generated on your device from the Q&amp;A context only.
         </p>
 
-        {status === "loading" && progress ? (
-          <div className="mt-4 border border-border bg-background/40 p-3 text-sm" aria-live="polite">
-            <p className="mono text-xs uppercase tracking-[0.15em] text-accent">Loading model</p>
-            <p className="mt-1 text-muted-foreground">
-              {progress.status}
-              {progress.file ? ` - ${progress.file}` : ""}
-              {progress.percent !== null ? ` (${progress.percent}%)` : ""}
-            </p>
-            <div className="mt-2 h-2 w-full border border-border bg-muted/40">
-              <div
-                className="h-full bg-accent transition-[width] duration-200 ease-out"
-                style={{ width: `${progress.percent ?? 0}%` }}
-              />
-            </div>
+        {thread.length > 0 ? (
+          <div className="mt-4 flex flex-col gap-3" aria-live="polite">
+            {thread.map((message) =>
+              message.role === "user" ? (
+                <div key={message.id} className="self-end border border-accent/50 bg-accent/10 px-3 py-2 text-sm leading-relaxed">
+                  {message.text}
+                </div>
+              ) : (
+                <div key={message.id} className="border border-border bg-background/40 p-4">
+                  <p className="mono mb-2 text-xs uppercase tracking-[0.2em] text-accent">
+                    [{message.source === "retrieval" ? "retrieval" : message.source === "fallback" ? "fallback" : "generated"}]
+                  </p>
+                  <p className="text-sm leading-relaxed sm:text-base">{message.text}</p>
+                  {message.source === "generated" ? (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Generated on your device from the Q&amp;A context only.
+                    </p>
+                  ) : null}
+                  {message.entry ? (
+                    <button
+                      type="button"
+                      onClick={() => message.entry && navigate(message.entry.tab)}
+                      className="mono mt-3 inline-flex min-h-11 items-center px-1 py-2 text-xs text-accent transition-colors hover:text-foreground"
+                    >
+                      Open {message.entry.tab.toUpperCase()} tab
+                    </button>
+                  ) : null}
+                </div>
+              ),
+            )}
           </div>
         ) : null}
 
-        {status === "loading" && !progress ? (
-          <p className="mt-4 text-sm text-muted-foreground" aria-live="polite">
-            Loading the on-device model…
-          </p>
+        {status === "loading" || (status === "idle" && preloadState.status === "loading") ? (
+          <div className="mt-4 border border-border bg-background/40 p-3 text-sm" aria-live="polite">
+            <p className="mono text-xs uppercase tracking-[0.15em] text-accent">
+              {status === "loading" ? "Loading model" : "Loading in the background"}
+            </p>
+            <p className="mt-1 text-muted-foreground">{loadingPhaseLabel(status === "loading" ? progress : preloadState.progress)}</p>
+            {(status === "loading" ? progress : preloadState.progress)?.percent !== null &&
+            (status === "loading" ? progress : preloadState.progress)?.percent !== undefined ? (
+              <div className="mt-2 h-2 w-full border border-border bg-muted/40">
+                <div
+                  className="h-full bg-accent transition-[width] duration-200 ease-out"
+                  style={{ width: `${(status === "loading" ? progress : preloadState.progress)?.percent ?? 0}%` }}
+                />
+              </div>
+            ) : null}
+          </div>
         ) : null}
 
         {status === "generating" ? (
           <p className="mt-4 text-sm text-muted-foreground" aria-live="polite">
-            Generating an answer from the Q&amp;A context…
+            {GENERATING_PHRASES[activityIndex]} from the Q&amp;A context…
           </p>
         ) : null}
 
@@ -449,42 +531,21 @@ export function AskPanel({
           </p>
         ) : null}
 
-        {answer ? (
-          <div className="mt-4 border border-border bg-background/40 p-4" aria-live="polite">
-            <p className="mono mb-2 text-xs uppercase tracking-[0.2em] text-accent">
-              [{answer.source === "retrieval" ? "retrieval" : answer.source === "fallback" ? "fallback" : "generated"}]
-            </p>
-            <p className="text-sm leading-relaxed sm:text-base">{answer.text}</p>
-            {answer.source === "generated" ? (
-              <p className="mt-2 text-xs text-muted-foreground">
-                Generated on your device from the Q&amp;A context only.
-              </p>
-            ) : null}
-            {answer.entry ? (
-              <button
-                type="button"
-                onClick={() => answer.entry && navigate(answer.entry.tab)}
-                className="mono mt-3 inline-flex min-h-11 items-center px-1 py-2 text-xs text-accent transition-colors hover:text-foreground"
-              >
-                Open {answer.entry.tab.toUpperCase()} tab
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-
         <footer className="mt-4 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">
           <p className="mono uppercase tracking-[0.15em] text-accent">
             Status:{" "}
-            {status === "loading"
+            {status === "loading" || preloadState.status === "loading"
               ? "Loading…"
               : modelLoaded
                 ? "Ready"
-                : "Not loaded"}
+                : preloadState.status === "error"
+                  ? "Load failed"
+                  : "Not loaded"}
           </p>
           <p className="mt-1">
             Model: <span className="mono">{MODEL_ID}</span> ({MODEL_QUANTIZATION}), running locally in your browser
             (WebGPU preferred, WASM fallback). Retrieval-first: matched questions answer instantly, with no model.
-            The first unmatched question downloads ~461 MiB of weights once, then the browser caches them.
+            Weights load in the background shortly after the page opens (~461 MiB once), then the browser caches them.
           </p>
           <p className="mt-1">
             A small 0.5B model can hallucinate, so generated answers are constrained to the Q&amp;A context and are
@@ -492,12 +553,14 @@ export function AskPanel({
           </p>
           <p className="mt-1">
             {status === "loading"
-              ? "Downloading / loading the model weights now — this only happens on the first unmatched question."
-              : modelLoaded
-                ? "Weights are loaded and cached in this browser."
-                : runtimeWarmed
-                  ? "Weights are not downloaded yet. Only the JS runtime has been warmed after idle."
-                  : "Weights are not downloaded yet — nothing is downloaded on page load or when this panel opens."}
+              ? "Downloading / loading the model weights now."
+              : preloadState.status === "loading"
+                ? "Downloading / loading the model weights in the background — Ask is ready when this finishes."
+                : modelLoaded
+                  ? "Weights are loaded and cached in this browser."
+                  : preloadState.status === "error"
+                    ? "The background load failed. Ask will retry when you ask a question."
+                    : "Weights have not started loading yet."}
           </p>
         </footer>
       </div>
