@@ -233,7 +233,7 @@ export function TerminalShell() {
     <>
       <div
         className="bezel relative flex h-[100dvh] flex-col overflow-hidden"
-        inert={mounted && !booted}
+        inert={mounted && (!booted || shellOpen || askOpen)}
       >
         <PhosphorBackground active={booted && activeTab === "summary"} />
         <div aria-hidden="true" className="vignette" />
@@ -323,7 +323,7 @@ export function TerminalShell() {
         <footer className="relative z-10 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 border-t border-border bg-[hsl(var(--background)/0.9)] px-4 py-2 text-xs sm:px-6">
           <span className="text-green-400">SYS: ONLINE</span>
           <span className="hidden sm:inline">HOST: meet-marcelo.vercel.app</span>
-          <span className="hidden sm:flex items-center gap-1" aria-label="Keyboard navigation">
+          <span className="hidden sm:flex items-center gap-1" role="group" aria-label="Keyboard navigation">
             <span className="mr-1">KEYS</span>
             {TABS.map((tab, index) => (
               <button
@@ -332,7 +332,7 @@ export function TerminalShell() {
                 aria-label={`Go to ${tab.label.charAt(0) + tab.label.slice(1).toLowerCase()}`}
                 aria-current={tab.id === activeTab ? "true" : undefined}
                 onClick={() => selectTab(tab.id)}
-                className={`pressable inline-flex h-6 min-w-6 items-center justify-center border px-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                className={`pressable inline-flex min-h-11 min-w-11 items-center justify-center border px-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                   tab.id === activeTab
                     ? "border-accent bg-accent text-accent-foreground"
                     : "hoverable border-border text-muted-foreground hover:border-accent/70 hover:text-accent"
@@ -349,7 +349,7 @@ export function TerminalShell() {
               setAskOpen(false);
               setShellOpen((current) => !current);
             }}
-            className={`pressable inline-flex h-6 items-center border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+            className={`pressable inline-flex min-h-11 items-center border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
               shellOpen
                 ? "border-accent bg-accent text-accent-foreground"
                 : "hoverable border-border text-muted-foreground hover:border-accent/70 hover:text-accent"
@@ -364,7 +364,7 @@ export function TerminalShell() {
               setShellOpen(false);
               setAskOpen((current) => !current);
             }}
-            className={`pressable inline-flex h-6 items-center border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+            className={`pressable inline-flex min-h-11 items-center border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
               askOpen
                 ? "border-accent bg-accent text-accent-foreground"
                 : "hoverable border-border text-muted-foreground hover:border-accent/70 hover:text-accent"

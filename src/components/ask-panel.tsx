@@ -258,7 +258,7 @@ export function AskPanel({
             ref={inputRef}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Ask about Marcelo..."
+            placeholder="Ask about Marcelo…"
             autoComplete="off"
             className="min-w-0 flex-1 border border-border bg-background/60 px-3 py-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           />
@@ -304,13 +304,13 @@ export function AskPanel({
 
         {status === "loading" && !progress ? (
           <p className="mt-4 text-sm text-muted-foreground" aria-live="polite">
-            Loading the on-device model...
+            Loading the on-device model…
           </p>
         ) : null}
 
         {status === "generating" ? (
           <p className="mt-4 text-sm text-muted-foreground" aria-live="polite">
-            Generating an answer from the Q&amp;A context...
+            Generating an answer from the Q&amp;A context…
           </p>
         ) : null}
 

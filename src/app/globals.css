@@ -98,18 +98,6 @@ body {
   background: radial-gradient(ellipse at center, transparent 55%, hsl(30 30% 2% / 0.55) 100%);
 }
 
-.scanlines {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  pointer-events: none;
-  background: repeating-linear-gradient(
-    to bottom,
-    hsl(38 100% 62% / 0.04) 0 1px,
-    transparent 1px 3px
-  );
-}
-
 .dot-grid {
   position: absolute;
   inset: 0;
@@ -129,10 +117,6 @@ body {
   to {
     opacity: 1;
   }
-}
-
-.mm-dot {
-  animation: mm-boot 120ms ease-out both;
 }
 
 .mm-cell {
@@ -282,14 +266,11 @@ body {
     transition-duration: 0.01ms !important;
   }
 
-  .mm-dot,
   .mm-cell,
-  .dot-grid,
-  .scanlines {
+  .dot-grid {
     animation: none !important;
   }
 
-  .mm-dot,
   .mm-cell {
     opacity: 1 !important;
   }

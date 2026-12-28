@@ -180,7 +180,7 @@ function dangerousReply(raw: string): string | null {
     return "Shutdown refused. The portfolio is static, so it survives the weekend anyway.";
   }
   if (["curl", "wget"].includes(command)) {
-    return "Outbound requests are off in this sandbox. Use open github or open linkedin instead.";
+    return "Outbound requests are off in this sandbox. The contact links live on the tabs instead.";
   }
   if (command === "git") {
     return "This repo is on read-only display. Push from your own machine, not from here.";
@@ -462,7 +462,7 @@ export function EasterEggTerminal({
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+            className="min-w-0 flex-1 bg-transparent text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             aria-label="Terminal command"
           />
         </form>
