@@ -5,13 +5,13 @@ export function ProjectsTab() {
   return (
     <div className="space-y-10">
       <div>
-        <p className="mono mb-1 text-xs uppercase tracking-[0.2em] text-accent">[06] PROJECTS</p>
+        <p className="mono mb-1 text-xs uppercase tracking-[0.2em] text-accent">[05] PROJECTS</p>
         <h2 className="text-2xl font-semibold sm:text-3xl">Projects</h2>
       </div>
 
       <section aria-label="Publications">
         <div className="mb-5">
-          <p className="mono mb-1 text-xs uppercase tracking-[0.2em] text-accent">[06] PUBLICATIONS</p>
+          <p className="mono mb-1 text-xs uppercase tracking-[0.2em] text-accent">[05] PUBLICATIONS</p>
           <h3 className="text-2xl font-semibold sm:text-3xl">Publications</h3>
         </div>
         <article className="panel p-4">
@@ -45,7 +45,7 @@ export function ProjectsTab() {
 
       <section aria-label="Featured Project Mention">
         <div className="mb-5">
-          <p className="mono mb-1 text-xs uppercase tracking-[0.2em] text-accent">[06] FEATURED PROJECT</p>
+          <p className="mono mb-1 text-xs uppercase tracking-[0.2em] text-accent">[05] FEATURED PROJECT</p>
           <h3 className="text-2xl font-semibold sm:text-3xl">Featured Project Mention</h3>
         </div>
         <div className="panel p-6 sm:p-8">

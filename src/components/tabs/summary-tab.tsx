@@ -1,6 +1,7 @@
 import { ArrowUpRight, Download, Layers, Network, Wrench } from "lucide-react";
 import Image from "next/image";
-import { impact } from "@/lib/content";
+import { CoreSkillsAutoLink } from "@/components/core-skills-auto-link";
+import { impact, skills } from "@/lib/content";
 
 const impactIcons = [Layers, Wrench, Network];
 
@@ -99,6 +100,14 @@ export function SummaryTab() {
             );
           })}
         </div>
+      </section>
+
+      <section aria-label="Core Skills">
+        <div className="mb-5">
+          <p className="mono mb-1 text-xs uppercase tracking-[0.2em] text-accent">[02] CORE SKILLS</p>
+          <h3 className="text-2xl font-semibold sm:text-3xl">Core Skills</h3>
+        </div>
+        <CoreSkillsAutoLink skills={skills} />
       </section>
     </div>
   );

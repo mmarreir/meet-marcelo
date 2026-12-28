@@ -5,7 +5,7 @@ export function CertsTab() {
   return (
     <div className="space-y-8">
       <div>
-        <p className="mono mb-1 text-xs uppercase tracking-[0.2em] text-accent">[05] CERTS</p>
+        <p className="mono mb-1 text-xs uppercase tracking-[0.2em] text-accent">[04] CERTS</p>
         <h2 className="text-2xl font-semibold sm:text-3xl">Licenses &amp; Certifications</h2>
       </div>
 

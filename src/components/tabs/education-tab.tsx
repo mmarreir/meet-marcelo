@@ -5,7 +5,7 @@ export function EducationTab() {
   return (
     <div className="space-y-8">
       <div>
-        <p className="mono mb-1 text-xs uppercase tracking-[0.2em] text-accent">[04] EDUCATION</p>
+        <p className="mono mb-1 text-xs uppercase tracking-[0.2em] text-accent">[03] EDUCATION</p>
         <h2 className="text-2xl font-semibold sm:text-3xl">Education</h2>
       </div>
 

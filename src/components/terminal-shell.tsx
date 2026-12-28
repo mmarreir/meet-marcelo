@@ -15,13 +15,11 @@ import { CertsTab } from "@/components/tabs/certs-tab";
 import { EducationTab } from "@/components/tabs/education-tab";
 import { ExperienceTab } from "@/components/tabs/experience-tab";
 import { ProjectsTab } from "@/components/tabs/projects-tab";
-import { SkillsTab } from "@/components/tabs/skills-tab";
 import { SummaryTab } from "@/components/tabs/summary-tab";
 
 const TABS = [
   { id: "summary", label: "SUMMARY" },
   { id: "experience", label: "EXPERIENCE" },
-  { id: "skills", label: "SKILLS" },
   { id: "education", label: "EDUCATION" },
   { id: "certs", label: "CERTS" },
   { id: "projects", label: "PROJECTS" },
@@ -112,7 +110,7 @@ export function TerminalShell() {
     if (!booted) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.key < "1" || event.key > "6") return;
+      if (event.key < "1" || event.key > "5") return;
       const target = event.target as HTMLElement | null;
       if (
         target &&
@@ -174,8 +172,6 @@ export function TerminalShell() {
       <SummaryTab />
     ) : activeTab === "experience" ? (
       <ExperienceTab />
-    ) : activeTab === "skills" ? (
-      <SkillsTab />
     ) : activeTab === "education" ? (
       <EducationTab />
     ) : activeTab === "certs" ? (
@@ -272,7 +268,25 @@ export function TerminalShell() {
         <footer className="relative z-10 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 border-t border-border bg-[hsl(var(--background)/0.9)] px-4 py-2 text-xs sm:px-6">
           <span className="text-green-400">SYS: ONLINE</span>
           <span className="hidden sm:inline">HOST: meet-marcelo.vercel.app</span>
-          <span className="hidden sm:inline">KEYBOARD NAV: 1-6</span>
+          <span className="hidden sm:flex items-center gap-1" aria-label="Keyboard navigation">
+            <span className="mr-1">KEYS</span>
+            {TABS.map((tab, index) => (
+              <button
+                key={tab.id}
+                type="button"
+                aria-label={`Go to ${tab.label.charAt(0) + tab.label.slice(1).toLowerCase()}`}
+                aria-current={tab.id === activeTab ? "true" : undefined}
+                onClick={() => selectTab(tab.id)}
+                className={`inline-flex h-6 min-w-6 items-center justify-center border px-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                  tab.id === activeTab
+                    ? "border-accent bg-accent text-accent-foreground"
+                    : "border-border text-muted-foreground hover:border-accent/70 hover:text-accent"
+                }`}
+              >
+                {index + 1}
+              </button>
+            ))}
+          </span>
           <span className="ml-auto tabular-nums">{clock}</span>
         </footer>
       </div>
