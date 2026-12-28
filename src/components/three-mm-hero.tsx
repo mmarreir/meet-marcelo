@@ -5,8 +5,7 @@ import * as THREE from "three";
 import { DotMatrixMM } from "@/components/dot-matrix-mm";
 import { MM_COLS, MM_DOTS, MM_ROWS } from "@/lib/mm-grid";
 
-const SPACING = 0.55;
-const SUB_OFFSETS = [-0.22, 0, 0.22] as const;
+const SPACING = 0.32;
 const IDLE_AMPLITUDE = 0.25;
 const POINTER_AMPLITUDE = 0.35;
 const LERP = 0.06;
@@ -41,43 +40,28 @@ export function ThreeMmHero({ active }: { active: boolean }) {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
 
-    const ambient = new THREE.AmbientLight(0xffffff, 0.5);
-    const point = new THREE.PointLight(0xffb84d, 60, 0, 2);
-    point.position.set(3, 3, 4);
-    scene.add(ambient, point);
+    const geometry = new THREE.SphereGeometry(0.11, 8, 8);
+    const material = new THREE.MeshBasicMaterial({ color: 0xffb03d });
 
-    const geometry = new THREE.SphereGeometry(0.06, 8, 8);
-    const material = new THREE.MeshStandardMaterial({
-      color: 0xffb340,
-      emissive: 0xff9d1c,
-      emissiveIntensity: 1.2,
-      roughness: 0.35,
-      metalness: 0.1,
-    });
-
-    const mesh = new THREE.InstancedMesh(geometry, material, MM_DOTS.length * SUB_OFFSETS.length * SUB_OFFSETS.length);
+    const mesh = new THREE.InstancedMesh(geometry, material, MM_DOTS.length);
     const dummy = new THREE.Object3D();
-    let instanceIndex = 0;
-    for (const dot of MM_DOTS) {
-      const baseX = (dot.col - (MM_COLS - 1) / 2) * SPACING;
-      const baseY = ((MM_ROWS - 1 - dot.row) - (MM_ROWS - 1) / 2) * SPACING;
-      for (const offsetX of SUB_OFFSETS) {
-        for (const offsetY of SUB_OFFSETS) {
-          dummy.position.set(baseX + offsetX, baseY + offsetY, 0);
-          dummy.updateMatrix();
-          mesh.setMatrixAt(instanceIndex, dummy.matrix);
-          instanceIndex += 1;
-        }
-      }
-    }
+    MM_DOTS.forEach((dot, index) => {
+      dummy.position.set(
+        (dot.col - (MM_COLS - 1) / 2) * SPACING,
+        ((MM_ROWS - 1 - dot.row) - (MM_ROWS - 1) / 2) * SPACING,
+        0,
+      );
+      dummy.updateMatrix();
+      mesh.setMatrixAt(index, dummy.matrix);
+    });
     mesh.instanceMatrix.needsUpdate = true;
 
     const group = new THREE.Group();
     group.add(mesh);
     scene.add(group);
 
-    const halfWidth = ((MM_COLS - 1) / 2) * SPACING + 0.22 + 0.06;
-    const halfHeight = ((MM_ROWS - 1) / 2) * SPACING + 0.22 + 0.06;
+    const halfWidth = ((MM_COLS - 1) / 2) * SPACING + 0.11;
+    const halfHeight = ((MM_ROWS - 1) / 2) * SPACING + 0.11;
 
     const fitCamera = () => {
       const width = window.innerWidth;
@@ -195,6 +179,7 @@ export function ThreeMmHero({ active }: { active: boolean }) {
   }, [active]);
 
   if (webglFailed) {
+    if (!active) return null;
     return (
       <div
         aria-hidden="true"
@@ -206,7 +191,11 @@ export function ThreeMmHero({ active }: { active: boolean }) {
   }
 
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      style={{ visibility: active ? "visible" : "hidden" }}
+    >
       <canvas ref={canvasRef} aria-hidden="true" className="block h-full w-full" />
     </div>
   );

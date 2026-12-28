@@ -33,7 +33,19 @@ addM(6, 2);
 
 dots.sort((a, b) => a.row - b.row || a.col - b.col);
 
-export const MM_DOTS: ReadonlyArray<{ col: number; row: number }> = dots;
+// Dense pixel field: expand each skeleton cell into a 3x3 block so the
+// letterforms read as a filled dot-matrix at hero/bootloader sizes.
+const dense: Array<{ col: number; row: number }> = [];
+for (const dot of dots) {
+  for (let dy = 0; dy < 3; dy += 1) {
+    for (let dx = 0; dx < 3; dx += 1) {
+      dense.push({ col: dot.col * 3 + dx, row: dot.row * 3 + dy });
+    }
+  }
+}
+dense.sort((a, b) => a.row - b.row || a.col - b.col);
+
+export const MM_DOTS: ReadonlyArray<{ col: number; row: number }> = dense;
 
 export const MM_COLS = Math.max(...MM_DOTS.map((dot) => dot.col)) + 1;
 export const MM_ROWS = Math.max(...MM_DOTS.map((dot) => dot.row)) + 1;
