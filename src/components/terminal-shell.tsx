@@ -9,7 +9,9 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import gsap from "gsap";
+import { AskPanel } from "@/components/ask-panel";
 import { Bootloader } from "@/components/bootloader";
+import { EasterEggTerminal } from "@/components/easter-egg-terminal";
 import { MmHero } from "@/components/mm-hero";
 import { CertsTab } from "@/components/tabs/certs-tab";
 import { EducationTab } from "@/components/tabs/education-tab";
@@ -59,6 +61,8 @@ export function TerminalShell() {
   const hashTab = useSyncExternalStore(subscribeToHash, getHashTab, () => "summary" as TabId);
   const [selectedTab, setSelectedTab] = useState<TabId | null>(null);
   const [booted, setBooted] = useState(false);
+  const [shellOpen, setShellOpen] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
   const [clock, setClock] = useState("");
   const activeTab = selectedTab ?? hashTab;
   const panelRef = useRef<HTMLDivElement>(null);
@@ -127,6 +131,37 @@ export function TerminalShell() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [booted, selectTab]);
+
+  useEffect(() => {
+    if (!booted) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (shellOpen) setShellOpen(false);
+        else if (askOpen) setAskOpen(false);
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key !== "`") return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (shellOpen) {
+        setShellOpen(false);
+      } else {
+        setAskOpen(false);
+        setShellOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [booted, shellOpen, askOpen]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -287,9 +322,61 @@ export function TerminalShell() {
               </button>
             ))}
           </span>
+          <button
+            type="button"
+            aria-pressed={shellOpen}
+            onClick={() => {
+              setAskOpen(false);
+              setShellOpen((current) => !current);
+            }}
+            className={`inline-flex h-6 items-center border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+              shellOpen
+                ? "border-accent bg-accent text-accent-foreground"
+                : "border-border text-muted-foreground hover:border-accent/70 hover:text-accent"
+            }`}
+          >
+            SHELL
+          </button>
+          <button
+            type="button"
+            aria-pressed={askOpen}
+            onClick={() => {
+              setShellOpen(false);
+              setAskOpen((current) => !current);
+            }}
+            className={`inline-flex h-6 items-center border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+              askOpen
+                ? "border-accent bg-accent text-accent-foreground"
+                : "border-border text-muted-foreground hover:border-accent/70 hover:text-accent"
+            }`}
+          >
+            ASK
+          </button>
           <span className="ml-auto tabular-nums">{clock}</span>
         </footer>
       </div>
+
+      {booted && shellOpen ? (
+        <EasterEggTerminal
+          open
+          onClose={() => setShellOpen(false)}
+          onOpenTab={(id) => {
+            selectTab(id);
+            setShellOpen(false);
+          }}
+        />
+      ) : null}
+
+      {booted && askOpen ? (
+        <AskPanel
+          open
+          onClose={() => setAskOpen(false)}
+          onNavigate={(id) => {
+            selectTab(id);
+            setAskOpen(false);
+          }}
+        />
+      ) : null}
 
       {mounted && !booted ? <Bootloader onEnter={() => setBooted(true)} /> : null}
     </>
