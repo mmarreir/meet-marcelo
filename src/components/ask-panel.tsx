@@ -17,6 +17,7 @@ type TextGenPipeline = (
     repetition_penalty?: number;
     do_sample?: boolean;
     return_full_text?: boolean;
+    streamer?: unknown;
   },
 ) => Promise<Array<{ generated_text: string | GeneratedMessage[] }>>;
 
@@ -28,7 +29,7 @@ type ProgressState = {
 
 type Answer = {
   text: string;
-  source: "retrieval" | "generated" | "fallback";
+  source: "retrieval" | "generated" | "general" | "fallback";
   entry?: QaEntry;
 };
 
@@ -38,6 +39,7 @@ type ChatMessage = {
   text: string;
   source?: Answer["source"];
   entry?: QaEntry;
+  stats?: { device: string; tokPerSec: number };
 };
 
 const GENERATING_PHRASES = [
@@ -74,9 +76,14 @@ function loadingPhaseLabel(progress: ProgressState | null): string {
 type Status = "idle" | "loading" | "generating" | "ready" | "error" | "cancelled";
 
 const MODEL_ID = "onnx-community/Qwen2.5-0.5B-Instruct";
-// q4f16, loaded once in the background shortly after page load (~461 MiB)
-// and then cached by the browser. WebGPU is preferred, WASM is the fallback.
+// q4f16, ~461 MiB, downloaded only when the user taps "Load Local AI" (or
+// asks a question that needs the model) and then cached by the browser.
+// WebGPU is preferred, WASM is the fallback.
 const MODEL_QUANTIZATION = "q4f16";
+const GENERAL_PROMPT =
+  "You are a friendly chat assistant on a portfolio site. Answer the user's question concisely in one to three sentences. " +
+  "If you don't know, say so. Do not pretend to be Marcelo Marreiros and do not invent facts about him. " +
+  "Do not repeat any word or phrase. Answer directly.";
 const SYSTEM_PROMPT =
   "Answer questions about Marcelo Marreiros using only the facts provided. " +
   "Write plain, helpful English in one to three sentences. " +
@@ -86,13 +93,15 @@ const SYSTEM_PROMPT =
 
 let cachedPipeline: TextGenPipeline | null = null;
 let pipelinePromise: Promise<TextGenPipeline> | null = null;
+let loadedDevice: "webgpu" | "wasm" | null = null;
 
 type PreloadState = {
   status: "idle" | "loading" | "ready" | "error";
   progress: ProgressState | null;
+  device: "webgpu" | "wasm" | null;
 };
 
-let preloadState: PreloadState = { status: "idle", progress: null };
+let preloadState: PreloadState = { status: "idle", progress: null, device: null };
 const preloadListeners = new Set<(state: PreloadState) => void>();
 
 function setPreloadState(next: PreloadState) {
@@ -112,20 +121,20 @@ export function subscribeAskModelState(listener: (state: PreloadState) => void) 
 }
 
 /**
- * Start loading the model weights in the background (called shortly after
- * page load, never blocking first paint). Ask can then generate immediately
- * when opened. Safe to call repeatedly: loadPipeline de-duplicates.
+ * Load the model weights on demand (user tapped "Load Local AI" or asked a
+ * question that needs generation). Never runs on page load. Safe to call
+ * repeatedly: loadPipeline de-duplicates.
  */
-export function preloadAskModel(): void {
+export function loadAskModel(): void {
   if (cachedPipeline) {
-    setPreloadState({ status: "ready", progress: null });
+    setPreloadState({ status: "ready", progress: null, device: preloadState.device });
     return;
   }
   if (preloadState.status === "loading") return;
-  setPreloadState({ status: "loading", progress: null });
-  void loadPipeline((progress) => setPreloadState({ status: "loading", progress }))
-    .then(() => setPreloadState({ status: "ready", progress: null }))
-    .catch(() => setPreloadState({ status: "error", progress: null }));
+  setPreloadState({ status: "loading", progress: null, device: null });
+  void loadPipeline((progress) => setPreloadState({ status: "loading", progress, device: null }))
+    .then(() => setPreloadState({ status: "ready", progress: null, device: preloadState.device }))
+    .catch(() => setPreloadState({ status: "error", progress: null, device: null }));
 }
 
 /** Discard degenerate generations: one repeated character, a dominant
@@ -159,8 +168,8 @@ function isDegenerateOutput(text: string): boolean {
 const DEGENERATE_FALLBACK =
   "That answer came out garbled, so I discarded it rather than guess. Try asking about experience, skills, projects, education, certs, or contact — or open one of the tabs at the top.";
 
-const NO_CONTEXT_FALLBACK =
-  "I don't have a good match for that in the CV context. Try asking about experience, skills, projects, education, certs, or contact — or open one of the tabs at the top.";
+const GENERAL_FALLBACK =
+  "That came out garbled, so I discarded it. Try rephrasing the question — or ask about Marcelo's experience, skills, or projects.";
 
 const STOPWORDS = new Set([
   "a", "an", "the", "is", "are", "was", "were", "do", "does", "did", "you", "your",
@@ -267,11 +276,15 @@ async function loadPipeline(onProgress: (progress: ProgressState) => void): Prom
       });
     try {
       const loaded = useWebGpu ? await create("webgpu") : await create("wasm");
+      loadedDevice = useWebGpu ? "webgpu" : "wasm";
       cachedPipeline = loaded as unknown as TextGenPipeline;
+      setPreloadState({ status: "ready", progress: null, device: loadedDevice });
     } catch {
       if (!useWebGpu) throw new Error("The on-device model could not be loaded.");
       const loaded = await create("wasm");
+      loadedDevice = "wasm";
       cachedPipeline = loaded as unknown as TextGenPipeline;
+      setPreloadState({ status: "ready", progress: null, device: "wasm" });
     }
     return cachedPipeline;
   })();
@@ -367,14 +380,11 @@ export function AskPanel({
       return;
     }
 
-    // A 0.5B model with no facts to ground on only confabulates, so
-    // answer honestly from retrieval instead of generating.
+    // Three tiers: retrieval (instant) above; grounded generation when
+    // context matches; free general generation for everything else, so
+    // random questions work too.
     const contextEntries = topContextEntries(trimmed);
-    if (contextEntries.length === 0) {
-      pushMessage({ role: "assistant", text: NO_CONTEXT_FALLBACK, source: "fallback" });
-      setStatus("ready");
-      return;
-    }
+    const isGeneral = contextEntries.length === 0;
 
     setStatus("loading");
     try {
@@ -382,14 +392,19 @@ export function AskPanel({
         if (requestRef.current === requestId && !cancelledRef.current) setProgress(next);
       });
       if (cancelledRef.current || requestRef.current !== requestId) return;
-      setPreloadState({ status: "ready", progress: null });
       setStatus("generating");
       setProgress(null);
-      // Facts as a plain list (not Q/A pairs, which the model tries to
-      // continue) plus one few-shot example to lock the answer shape.
-      const facts = contextEntries.map((entry) => `- ${entry.answer}`).join("\n");
-      const output = await generator(
-        [
+      let messages: Array<{ role: string; content: string }>;
+      if (isGeneral) {
+        messages = [
+          { role: "system", content: GENERAL_PROMPT },
+          { role: "user", content: trimmed },
+        ];
+      } else {
+        // Facts as a plain list (not Q/A pairs, which the model tries to
+        // continue) plus one few-shot example to lock the answer shape.
+        const facts = contextEntries.map((entry) => `- ${entry.answer}`).join("\n");
+        messages = [
           { role: "system", content: SYSTEM_PROMPT },
           { role: "user", content: "Where is Marcelo based?" },
           { role: "assistant", content: "Marcelo is based in Braga, Portugal." },
@@ -397,42 +412,71 @@ export function AskPanel({
             role: "user",
             content: `Use only these facts:\n${facts}\n\nQuestion: ${trimmed}`,
           },
-        ],
-        { max_new_tokens: 48, temperature: 0.1, top_p: 0.85, repetition_penalty: 1.5, do_sample: true, return_full_text: false },
-      );
+        ];
+      }
+      const startedAt = performance.now();
+      const output = await generator(messages, {
+        // Short, cool generation keeps a 0.5B model from rambling.
+        max_new_tokens: isGeneral ? 32 : 48,
+        temperature: isGeneral ? 0.2 : 0.3,
+        top_p: 0.9,
+        repetition_penalty: 1.3,
+        do_sample: true,
+        return_full_text: false,
+      });
+      const elapsedSec = (performance.now() - startedAt) / 1000;
       if (cancelledRef.current || requestRef.current !== requestId) return;
       const text = extractGeneratedText(output);
       if (!text) throw new Error("The model returned an empty answer. Try again or ask a simpler question.");
+      let tokens = text.split(/\s+/).filter(Boolean).length;
+      try {
+        const encoded = await (generator as unknown as { tokenizer: (input: string) => Promise<{ input_ids: unknown[] }> }).tokenizer(text);
+        if (Array.isArray(encoded.input_ids) && encoded.input_ids.length > 0) tokens = encoded.input_ids.length;
+      } catch {
+        // Word-count estimate is close enough for the speed readout.
+      }
+      const stats = {
+        device: loadedDevice ?? "wasm",
+        tokPerSec: Math.max(1, Math.round(tokens / Math.max(elapsedSec, 0.01))),
+      };
+      // General answers that turn into a string of questions are rambling.
+      if (isGeneral && (text.match(/\?/g) ?? []).length >= 2) {
+        pushMessage({ role: "assistant", text: GENERAL_FALLBACK, source: "fallback" });
+        setStatus("ready");
+        return;
+      }
       if (isDegenerateOutput(text)) {
-        // Safety net: serve the best context fact rather than a generic
-        // fallback — it is a real, retrieved answer.
+        // Safety net: for grounded questions serve the best context fact
+        // rather than a generic fallback — it is a real, retrieved answer.
         const best = contextEntries[0];
         if (best) {
           pushMessage({ role: "assistant", text: best.answer, source: "retrieval", entry: best });
         } else {
-          pushMessage({ role: "assistant", text: DEGENERATE_FALLBACK, source: "fallback" });
+          pushMessage({ role: "assistant", text: GENERAL_FALLBACK, source: "fallback" });
         }
         setStatus("ready");
         return;
       }
-      // Grounding guard: a real answer reuses the context's vocabulary.
-      // Ungrounded babble gets discarded instead of shown.
-      const contextWords = new Set(
-        contextEntries.flatMap((entry) => tokenize(`${entry.q} ${entry.answer} ${entry.keywords.join(" ")}`)),
-      );
-      const generatedWords = [...new Set(tokenize(text))];
-      const overlap = generatedWords.filter((word) => contextWords.has(word)).length;
-      if (generatedWords.length >= 4 && overlap / generatedWords.length < 0.25) {
-        const best = contextEntries[0];
-        if (best) {
-          pushMessage({ role: "assistant", text: best.answer, source: "retrieval", entry: best });
-        } else {
-          pushMessage({ role: "assistant", text: DEGENERATE_FALLBACK, source: "fallback" });
+      if (!isGeneral) {
+        // Grounding guard: a real answer reuses the context's vocabulary.
+        // Ungrounded babble gets discarded instead of shown.
+        const contextWords = new Set(
+          contextEntries.flatMap((entry) => tokenize(`${entry.q} ${entry.answer} ${entry.keywords.join(" ")}`)),
+        );
+        const generatedWords = [...new Set(tokenize(text))];
+        const overlap = generatedWords.filter((word) => contextWords.has(word)).length;
+        if (generatedWords.length >= 4 && overlap / generatedWords.length < 0.25) {
+          const best = contextEntries[0];
+          if (best) {
+            pushMessage({ role: "assistant", text: best.answer, source: "retrieval", entry: best });
+          } else {
+            pushMessage({ role: "assistant", text: DEGENERATE_FALLBACK, source: "fallback" });
+          }
+          setStatus("ready");
+          return;
         }
-        setStatus("ready");
-        return;
       }
-      pushMessage({ role: "assistant", text, source: "generated" });
+      pushMessage({ role: "assistant", text, source: isGeneral ? "general" : "generated", stats });
       setStatus("ready");
     } catch (caught) {
       if (cancelledRef.current || requestRef.current !== requestId) return;
@@ -498,8 +542,22 @@ export function AskPanel({
 
         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Retrieval answers are instant. Unmatched questions are generated on your device from the Q&amp;A context only.
+            Retrieval answers are instant. Everything else is generated on your device — ask about Marcelo or anything else.
           </p>
+          {(preloadState.status === "idle" || preloadState.status === "error") && !busy ? (
+            <button
+              type="button"
+              onClick={loadAskModel}
+              className="mt-4 inline-flex min-h-11 items-center bg-accent px-5 py-3 text-sm font-semibold text-accent-foreground transition-opacity hover:opacity-90"
+            >
+              Load Local AI (~461 MB)
+            </button>
+          ) : null}
+          {(preloadState.status === "idle" || preloadState.status === "error") && !busy ? (
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              Runs 100% on your device — 0 server calls. Nothing downloads until you tap Load or ask a generated question.
+            </p>
+          ) : null}
           {thread.length === 0 ? (
             <div className="mt-4 flex flex-col gap-2">
               {SUGGESTIONS.map((suggestion) => (
@@ -525,12 +583,17 @@ export function AskPanel({
               ) : (
                 <div key={message.id} className="border border-border bg-background/40 p-4">
                   <p className="mono mb-2 text-xs uppercase tracking-[0.2em] text-accent">
-                    [{message.source === "retrieval" ? "retrieval" : message.source === "fallback" ? "fallback" : "generated"}]
+                    [{message.source === "retrieval" ? "retrieval" : message.source === "fallback" ? "fallback" : message.source === "general" ? "general" : "generated"}]
                   </p>
                   <p className="text-sm leading-relaxed sm:text-base">{message.text}</p>
                   {message.source === "generated" ? (
                     <p className="mt-2 text-xs text-muted-foreground">
                       Generated on your device from the Q&amp;A context only.
+                    </p>
+                  ) : null}
+                  {message.stats ? (
+                    <p className="mono mt-2 text-[11px] uppercase tracking-[0.15em] text-muted-foreground">
+                      {message.stats.device} · {message.stats.tokPerSec} tok/s · 0 server calls
                     </p>
                   ) : null}
                   {message.entry ? (
@@ -587,12 +650,13 @@ export function AskPanel({
         <div className="mono mt-4 flex shrink-0 items-center justify-between gap-3 border-t border-border pt-3 text-[11px] uppercase tracking-[0.15em] text-muted-foreground">
           <p className="min-w-0 truncate">
             Local · <span className="text-accent">{MODEL_ID}</span> · {MODEL_QUANTIZATION}
+            {preloadState.device ? ` · ${preloadState.device}` : ""}
           </p>
           <p className="shrink-0">
             {status === "loading" || preloadState.status === "loading"
               ? "● Loading…"
               : modelLoaded
-                ? "● Ready"
+                ? "● Ready · 0 server calls"
                 : preloadState.status === "error"
                   ? "● Load failed"
                   : "○ Not loaded"}
@@ -653,8 +717,9 @@ export function AskPanel({
         </form>
 
         <p className="mt-2 shrink-0 text-[11px] leading-relaxed text-muted-foreground">
-          Runs locally (WebGPU preferred, WASM fallback). Generated answers use the Q&amp;A context only — a 0.5B model
-          can hallucinate, so check the CV or LinkedIn for the authoritative version.
+          Runs locally (WebGPU preferred, WASM fallback). CV answers use the Q&amp;A context only; general answers use
+          the model&apos;s own knowledge — a 0.5B model can be wrong, so check the CV or LinkedIn for the authoritative
+          version.
         </p>
       </div>
     </div>

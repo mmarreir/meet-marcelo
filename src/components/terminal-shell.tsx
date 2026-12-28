@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { AskPanel, preloadAskModel } from "@/components/ask-panel";
+import { AskPanel } from "@/components/ask-panel";
 import { Bootloader } from "@/components/bootloader";
 import { EasterEggTerminal } from "@/components/easter-egg-terminal";
 import { PanelEntrance } from "@/components/panel-entrance";
@@ -164,22 +164,6 @@ export function TerminalShell() {
     initialPanelInRef.current = true;
     if (panelRef.current) animatePanelIn(panelRef.current);
   }, []);
-
-  // Load the Ask model weights in the background shortly after landing so
-  // Ask is ready when opened. Idle-scheduled so it never blocks first paint.
-  useEffect(() => {
-    if (!mounted) return;
-    const idleWindow = window as Window & {
-      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
-      cancelIdleCallback?: (handle: number) => void;
-    };
-    if (typeof idleWindow.requestIdleCallback === "function") {
-      const handle = idleWindow.requestIdleCallback(preloadAskModel, { timeout: 4000 });
-      return () => idleWindow.cancelIdleCallback?.(handle);
-    }
-    const timeout = setTimeout(preloadAskModel, 2500);
-    return () => clearTimeout(timeout);
-  }, [mounted]);
 
   useEffect(() => {
     const moveIndicator = () => {
