@@ -10,7 +10,7 @@ const BOOT_LINES = [
 ] as const;
 const PIXEL_COLS = 40;
 const PIXEL_ROWS = 4;
-const AUTO_ENTER_MS = 1000;
+const AUTO_ENTER_MS = 5000;
 
 // Accelerating tick ladder (ms from mount), one column per tick: ignition
 // 110 ms, build 84 ms, surge 65 ms, burst 52 ms, with 150 ms breaths at
