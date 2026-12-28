@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Minus, X } from "lucide-react";
+import { ArrowUp, Minus, Plus, X } from "lucide-react";
 import { QA, matchQa, type QaEntry } from "@/lib/qa";
 
 type TabValue = QaEntry["tab"];
@@ -44,6 +44,12 @@ const GENERATING_PHRASES = [
   "Computing…",
   "Checking the Q&A context…",
   "Composing an answer…",
+] as const;
+
+const SUGGESTIONS = [
+  "What is your tech stack?",
+  "Which model powers Ask?",
+  "Are you open to relocation?",
 ] as const;
 
 function loadingPhaseLabel(progress: ProgressState | null): string {
@@ -418,10 +424,15 @@ export function AskPanel({
         role="dialog"
         aria-modal={desktop ? undefined : true}
         aria-label="Ask about Marcelo"
-        className="panel pointer-events-auto w-full max-w-2xl bg-[hsl(var(--background)/0.98)] p-4 sm:p-6 md:flex md:h-full md:w-[420px] md:max-w-[440px] md:flex-col md:overflow-y-auto"
+        className="panel pointer-events-auto flex h-[86dvh] w-full max-w-2xl flex-col bg-[hsl(var(--background)/0.98)] p-4 sm:p-6 md:h-full md:w-[420px] md:max-w-[440px]"
       >
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <p className="mono text-xs uppercase tracking-[0.2em] text-accent">ASK MARCELO</p>
+        <div className="mb-4 flex shrink-0 items-center justify-between gap-3">
+          <div>
+            <p className="mono text-xs uppercase tracking-[0.2em] text-accent">ASK MARCELO</p>
+            <p className="mono mt-1 text-[11px] uppercase tracking-[0.15em] text-muted-foreground">
+              Local · Qwen2.5-0.5B-Instruct · q4f16
+            </p>
+          </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -443,46 +454,24 @@ export function AskPanel({
           </div>
         </div>
 
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void ask(query);
-          }}
-          className="flex flex-wrap items-stretch gap-2"
-        >
-          <label htmlFor="ask-panel-input" className="sr-only">
-            Ask a question about Marcelo
-          </label>
-          <input
-            id="ask-panel-input"
-            ref={inputRef}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Ask about Marcelo…"
-            autoComplete="off"
-            className="min-w-0 flex-1 border border-border bg-background/60 px-3 py-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-          />
-          <button
-            type="submit"
-            disabled={busy || !query.trim()}
-            className="inline-flex min-h-11 items-center bg-accent px-5 py-3 text-sm font-semibold text-accent-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
-          >
-            Ask
-          </button>
-          {busy ? (
-            <button
-              type="button"
-              onClick={cancel}
-              className="inline-flex min-h-11 items-center border border-border px-4 py-3 text-sm font-semibold transition-colors hover:border-accent/70"
-            >
-              Cancel
-            </button>
+        <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Retrieval answers are instant. Unmatched questions are generated on your device from the Q&amp;A context only.
+          </p>
+          {thread.length === 0 ? (
+            <div className="mt-4 flex flex-col gap-2">
+              {SUGGESTIONS.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => void ask(suggestion)}
+                  className="min-h-11 border border-border px-3 py-2 text-left text-sm transition-colors hover:border-accent/70 hover:text-accent"
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
           ) : null}
-        </form>
-
-        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-          Retrieval answers are instant. Unmatched questions are generated on your device from the Q&amp;A context only.
-        </p>
 
         {thread.length > 0 ? (
           <div className="mt-4 flex flex-col gap-3" aria-live="polite">
@@ -551,38 +540,80 @@ export function AskPanel({
           </p>
         ) : null}
 
-        <footer className="mt-4 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">
-          <p className="mono uppercase tracking-[0.15em] text-accent">
-            Status:{" "}
+        </div>
+
+        <div className="mono mt-4 flex shrink-0 items-center justify-between gap-3 border-t border-border pt-3 text-[11px] uppercase tracking-[0.15em] text-muted-foreground">
+          <p className="min-w-0 truncate">
+            Local · <span className="text-accent">{MODEL_ID}</span> · {MODEL_QUANTIZATION}
+          </p>
+          <p className="shrink-0">
             {status === "loading" || preloadState.status === "loading"
-              ? "Loading…"
+              ? "● Loading…"
               : modelLoaded
-                ? "Ready"
+                ? "● Ready"
                 : preloadState.status === "error"
-                  ? "Load failed"
-                  : "Not loaded"}
+                  ? "● Load failed"
+                  : "○ Not loaded"}
           </p>
-          <p className="mt-1">
-            Model: <span className="mono">{MODEL_ID}</span> ({MODEL_QUANTIZATION}), running locally in your browser
-            (WebGPU preferred, WASM fallback). Retrieval-first: matched questions answer instantly, with no model.
-            Weights load in the background shortly after the page opens (~461 MiB once), then the browser caches them.
-          </p>
-          <p className="mt-1">
-            A small 0.5B model can hallucinate, so generated answers are constrained to the Q&amp;A context and are
-            not a substitute for the CV or LinkedIn.
-          </p>
-          <p className="mt-1">
-            {status === "loading"
-              ? "Downloading / loading the model weights now."
-              : preloadState.status === "loading"
-                ? "Downloading / loading the model weights in the background — Ask is ready when this finishes."
-                : modelLoaded
-                  ? "Weights are loaded and cached in this browser."
-                  : preloadState.status === "error"
-                    ? "The background load failed. Ask will retry when you ask a question."
-                    : "Weights have not started loading yet."}
-          </p>
-        </footer>
+        </div>
+
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void ask(query);
+          }}
+          className="mt-3 flex shrink-0 items-center gap-2 border border-border bg-background/60 p-2 focus-within:ring-2 focus-within:ring-accent/60"
+        >
+          <button
+            type="button"
+            aria-label="New chat"
+            title="New chat"
+            disabled={busy}
+            onClick={() => {
+              setThread([]);
+              setQuery("");
+              setError(null);
+              setStatus("idle");
+            }}
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center border border-border text-muted-foreground transition-colors hover:border-accent/70 hover:text-accent disabled:opacity-50"
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+          <label htmlFor="ask-panel-input" className="sr-only">
+            Ask a question about Marcelo
+          </label>
+          <input
+            id="ask-panel-input"
+            ref={inputRef}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Ask about Marcelo…"
+            autoComplete="off"
+            className="min-w-0 flex-1 border-0 bg-transparent px-2 py-3 text-sm outline-none"
+          />
+          {busy ? (
+            <button
+              type="button"
+              onClick={cancel}
+              className="inline-flex min-h-11 shrink-0 items-center border border-border px-4 text-sm font-semibold transition-colors hover:border-accent/70"
+            >
+              Cancel
+            </button>
+          ) : null}
+          <button
+            type="submit"
+            aria-label="Send question"
+            disabled={busy || !query.trim()}
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center bg-accent text-accent-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+          >
+            <ArrowUp className="h-4 w-4" />
+          </button>
+        </form>
+
+        <p className="mt-2 shrink-0 text-[11px] leading-relaxed text-muted-foreground">
+          Runs locally (WebGPU preferred, WASM fallback). Generated answers use the Q&amp;A context only — a 0.5B model
+          can hallucinate, so check the CV or LinkedIn for the authoritative version.
+        </p>
       </div>
     </div>
   );
