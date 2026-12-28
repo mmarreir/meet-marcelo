@@ -3,18 +3,18 @@
 
 export type MmCell = { col: number; row: number; light: number };
 
-const M_W = 19;
-const M_H = 25;
-const HALF_WIDTH = 3.1;
-const SHEAR = 0.24;
-const GRID_W = 52;
-const GRID_H = 36;
+const M_W = 24;
+const M_H = 32;
+const HALF_WIDTH = 4.4;
+const SHEAR = 0.2;
+const GRID_W = 64;
+const GRID_H = 46;
 
 const SEGMENTS: ReadonlyArray<[[number, number], [number, number]]> = [
-  [[1.5, 0], [1.5, 24]],
-  [[17.5, 0], [17.5, 24]],
-  [[1.5, 0], [9.5, 14]],
-  [[17.5, 0], [9.5, 14]],
+  [[2, 0], [2, 31]],
+  [[21.5, 0], [21.5, 31]],
+  [[2, 0], [12, 18]],
+  [[21.5, 0], [12, 18]],
 ];
 
 function distToSegment(
@@ -44,7 +44,7 @@ const addCell = (col: number, row: number) => {
   if (col >= 0 && col < GRID_W && row >= 0 && row < GRID_H) lit.add(`${col},${row}`);
 };
 
-for (const [offsetCol, offsetRow] of [[2, 1], [18, 8]] as const) {
+for (const [offsetCol, offsetRow] of [[2, 1], [28, 11]] as const) {
   for (let row = 0; row < M_H; row += 1) {
     const shear = (M_H - 1 - row) * SHEAR;
     for (let col = 0; col < M_W; col += 1) {
@@ -54,8 +54,8 @@ for (const [offsetCol, offsetRow] of [[2, 1], [18, 8]] as const) {
 }
 
 // Glitch: shift two full rows by one cell, then add dim trail pixels
-// extending horizontally beyond the lit runs.
-const shiftedRows = new Set([9, 18]);
+// extending horizontally beyond the lit runs, detached by one cell.
+const shiftedRows = new Set([13, 26]);
 const shifted = new Set<string>();
 for (const key of lit) {
   const [col, row] = key.split(",").map(Number);
@@ -65,7 +65,7 @@ lit.clear();
 for (const key of shifted) lit.add(key);
 
 const trails = new Set<string>();
-for (const row of [2, 5, 8, 11, 14, 17, 20, 23, 26, 29]) {
+for (const row of [3, 7, 11, 15, 19, 23, 27, 31, 35, 39, 43]) {
   const cols = [...lit]
     .map((key) => key.split(",").map(Number))
     .filter(([, r]) => r === row)
@@ -95,7 +95,7 @@ export const MM_GRID_H = GRID_H;
 // Distance (in cells) from each lit cell to the nearest unlit cell.
 const depth = new Map<string, number>();
 for (const key of lit) depth.set(key, 1);
-for (let pass = 0; pass < 4; pass += 1) {
+for (let pass = 0; pass < 6; pass += 1) {
   for (const [key, d] of depth) {
     const [col, row] = key.split(",").map(Number);
     for (const [c, r] of [[col - 1, row], [col + 1, row], [col, row - 1], [col, row + 1]]) {
