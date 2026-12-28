@@ -6,8 +6,8 @@ import { DotMatrixMM } from "@/components/dot-matrix-mm";
 import { MM_COLS, MM_DOTS, MM_ROWS } from "@/lib/mm-grid";
 
 const SPACING = 0.34;
-const IDLE_AMPLITUDE = 0.25;
-const POINTER_AMPLITUDE = 0.35;
+const IDLE_AMPLITUDE = 0.18;
+const POINTER_AMPLITUDE = 0.28;
 const LERP = 0.06;
 
 export function ThreeMmHero({ active }: { active: boolean }) {
@@ -68,7 +68,7 @@ export function ThreeMmHero({ active }: { active: boolean }) {
       const height = window.innerHeight;
       camera.aspect = width / height;
       const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-      const distance = Math.max(halfHeight / tanHalfFov, halfWidth / (tanHalfFov * camera.aspect)) * 1.15;
+      const distance = Math.max(halfHeight / tanHalfFov, halfWidth / (tanHalfFov * camera.aspect)) * 1.45;
       camera.position.z = distance;
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
