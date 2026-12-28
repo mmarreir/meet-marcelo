@@ -257,7 +257,7 @@ export function TerminalShell() {
           >
             <div
               ref={panelRef}
-              className={`panel mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8 ${activeTab === "summary" ? "bg-[hsl(var(--card)/0.10)]" : ""}`}
+              className={`panel mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8 ${activeTab === "summary" ? "bg-[hsl(var(--card)/0.06)]" : ""}`}
             >
               {activeContent}
             </div>

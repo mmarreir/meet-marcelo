@@ -8,7 +8,7 @@ const M_H = 25;
 const HALF_WIDTH = 3.1;
 const SHEAR = 0.24;
 const GRID_W = 52;
-const GRID_H = 30;
+const GRID_H = 36;
 
 const SEGMENTS: ReadonlyArray<[[number, number], [number, number]]> = [
   [[1.5, 0], [1.5, 24]],
@@ -44,7 +44,7 @@ const addCell = (col: number, row: number) => {
   if (col >= 0 && col < GRID_W && row >= 0 && row < GRID_H) lit.add(`${col},${row}`);
 };
 
-for (const [offsetCol, offsetRow] of [[2, 1], [23, 9]] as const) {
+for (const [offsetCol, offsetRow] of [[2, 1], [21, 9]] as const) {
   for (let row = 0; row < M_H; row += 1) {
     const shear = (M_H - 1 - row) * SHEAR;
     for (let col = 0; col < M_W; col += 1) {
@@ -76,13 +76,13 @@ for (const row of [2, 5, 8, 11, 14, 17, 20, 23, 26, 29]) {
   const leftRun = 3 + Math.floor(hash(row, 7) * 5);
   const rightRun = 3 + Math.floor(hash(row, 13) * 5);
   for (let c = min - leftRun; c < min; c += 1) {
-    if (hash(c, row) > 0.65) {
+    if (hash(c, row) > 0.35) {
       addCell(c, row);
       trails.add(`${c},${row}`);
     }
   }
   for (let c = max + 1; c <= max + rightRun; c += 1) {
-    if (hash(c, row) > 0.65) {
+    if (hash(c, row) > 0.35) {
       addCell(c, row);
       trails.add(`${c},${row}`);
     }
@@ -92,6 +92,19 @@ for (const row of [2, 5, 8, 11, 14, 17, 20, 23, 26, 29]) {
 export const MM_GRID_W = GRID_W;
 export const MM_GRID_H = GRID_H;
 
+// Distance (in cells) from each lit cell to the nearest unlit cell.
+const depth = new Map<string, number>();
+for (const key of lit) depth.set(key, 1);
+for (let pass = 0; pass < 4; pass += 1) {
+  for (const [key, d] of depth) {
+    const [col, row] = key.split(",").map(Number);
+    for (const [c, r] of [[col - 1, row], [col + 1, row], [col, row - 1], [col, row + 1]]) {
+      const nk = `${c},${r}`;
+      if (lit.has(nk) && (depth.get(nk) ?? 0) < d + 1) depth.set(nk, d + 1);
+    }
+  }
+}
+
 export const MM_RASTER: MmCell[] = [...lit]
   .map((key) => {
     const [col, row] = key.split(",").map(Number);
@@ -99,16 +112,10 @@ export const MM_RASTER: MmCell[] = [...lit]
     if (trails.has(key)) {
       return { col, row, light: Math.round(30 + h * 12) };
     }
-    const neighbors = [
-      [col - 1, row],
-      [col + 1, row],
-      [col, row - 1],
-      [col, row + 1],
-    ];
-    const interior = neighbors.every(([c, r]) => lit.has(`${c},${r}`));
-    // Majority mid-amber, dark orange edges, sparse yellow-white hot pixels.
-    let light = interior ? 62 + h * 8 : 42 + h * 10;
-    if (interior && h > 0.92) light = 86;
+    // Grade by depth: boundary dark orange, mid amber, deep cores yellow-white.
+    const d = depth.get(key) ?? 1;
+    let light = d <= 1 ? 42 + h * 8 : d === 2 ? 58 + h * 10 : 74 + h * 10;
+    if (d >= 2 && h > 0.92) light = 88;
     return { col, row, light: Math.round(light) };
   })
   .sort((a, b) => a.row - b.row || a.col - b.col);
