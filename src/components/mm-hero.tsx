@@ -28,10 +28,10 @@ export function MmHero({ active }: { active: boolean }) {
     <div
       ref={wrapRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center overflow-hidden"
-      style={{ filter: "brightness(1.5) saturate(1.2)" }}
+      className="pointer-events-none fixed inset-0 z-0 flex items-center justify-end overflow-hidden pr-4 sm:pr-10"
+      style={{ filter: "brightness(1.15) saturate(1.1)" }}
     >
-      <MmLogo className="h-auto w-[min(88vw,760px)]" />
+      <MmLogo className="h-auto w-[min(62vw,520px)] opacity-50" />
     </div>
   );
 }

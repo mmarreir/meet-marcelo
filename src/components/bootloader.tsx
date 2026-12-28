@@ -111,7 +111,7 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
             "radial-gradient(ellipse at center, transparent 55%, hsl(30 30% 2% / 0.75) 100%)",
         }}
       />
-      <div className="relative flex w-full max-w-xl flex-col items-center gap-6 border border-[hsl(38_100%_62%/0.35)] bg-[hsl(30_24%_9%/0.9)] px-6 py-10 shadow-[inset_0_0_60px_hsl(38_100%_62%/0.08),0_0_40px_hsl(30_30%_2%/0.8)] sm:px-10">
+      <div className="relative flex w-full max-w-xl flex-col items-center gap-6 border border-[hsl(38_100%_62%/0.3)] bg-[hsl(30_30%_4%/0.94)] px-6 py-10 shadow-[inset_0_0_60px_hsl(38_100%_62%/0.06),0_0_40px_hsl(30_30%_2%/0.8)] sm:px-10">
         <MmLogo animated className="h-auto w-[min(78vw,460px)]" />
         <div className="flex min-h-[3.5rem] w-full flex-col gap-1 text-left text-sm leading-6">
           {BOOT_LINES.slice(0, linesShown).map((line, index) =>

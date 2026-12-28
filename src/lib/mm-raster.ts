@@ -44,7 +44,7 @@ const addCell = (col: number, row: number) => {
   if (col >= 0 && col < GRID_W && row >= 0 && row < GRID_H) lit.add(`${col},${row}`);
 };
 
-for (const [offsetCol, offsetRow] of [[2, 1], [21, 9]] as const) {
+for (const [offsetCol, offsetRow] of [[2, 1], [18, 8]] as const) {
   for (let row = 0; row < M_H; row += 1) {
     const shear = (M_H - 1 - row) * SHEAR;
     for (let col = 0; col < M_W; col += 1) {
@@ -75,13 +75,13 @@ for (const row of [2, 5, 8, 11, 14, 17, 20, 23, 26, 29]) {
   const max = Math.max(...cols);
   const leftRun = 3 + Math.floor(hash(row, 7) * 5);
   const rightRun = 3 + Math.floor(hash(row, 13) * 5);
-  for (let c = min - leftRun; c < min; c += 1) {
+  for (let c = min - leftRun - 1; c < min - 1; c += 1) {
     if (hash(c, row) > 0.35) {
       addCell(c, row);
       trails.add(`${c},${row}`);
     }
   }
-  for (let c = max + 1; c <= max + rightRun; c += 1) {
+  for (let c = max + 2; c <= max + rightRun + 1; c += 1) {
     if (hash(c, row) > 0.35) {
       addCell(c, row);
       trails.add(`${c},${row}`);
@@ -112,10 +112,10 @@ export const MM_RASTER: MmCell[] = [...lit]
     if (trails.has(key)) {
       return { col, row, light: Math.round(30 + h * 12) };
     }
-    // Grade by depth: boundary dark orange, mid amber, deep cores yellow-white.
+    // Grade by depth: boundary dark orange, majority mid-amber, cores yellow-white.
     const d = depth.get(key) ?? 1;
-    let light = d <= 1 ? 42 + h * 8 : d === 2 ? 58 + h * 10 : 74 + h * 10;
-    if (d >= 2 && h > 0.92) light = 88;
+    let light = d <= 1 ? 40 + h * 8 : d === 2 ? 55 + h * 8 : 68 + h * 8;
+    if (d >= 2 && h > 0.92) light = 86;
     return { col, row, light: Math.round(light) };
   })
   .sort((a, b) => a.row - b.row || a.col - b.col);
