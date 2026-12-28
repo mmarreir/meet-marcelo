@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { MM_COLS, MM_DOTS, MM_ROWS } from "@/lib/mm-grid";
 
 export const size = {
   width: 128,
@@ -6,6 +7,10 @@ export const size = {
 };
 
 export const contentType = "image/png";
+
+const DOT_SET = new Set(MM_DOTS.map((dot) => `${dot.col},${dot.row}`));
+const DOT_SIZE = 7;
+const GAP = 2;
 
 export default function Icon() {
   return new ImageResponse(
@@ -17,16 +22,38 @@ export default function Icon() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: "linear-gradient(165deg, #0f172a 0%, #1e3a8a 100%)",
+          background: "#0a0705",
           borderRadius: 28,
-          color: "#f8fafc",
-          fontSize: 86,
-          fontWeight: 800,
-          fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif",
-          letterSpacing: "-0.08em",
         }}
       >
-        M
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: GAP,
+          }}
+        >
+          {Array.from({ length: MM_ROWS }, (_, row) => (
+            <div key={row} style={{ display: "flex", gap: GAP }}>
+              {Array.from({ length: MM_COLS }, (_, col) => {
+                const filled = DOT_SET.has(`${col},${row}`);
+                return (
+                  <div
+                    key={col}
+                    style={{
+                      width: DOT_SIZE,
+                      height: DOT_SIZE,
+                      borderRadius: "50%",
+                      backgroundColor: filled
+                        ? "hsl(38 100% 62%)"
+                        : "transparent",
+                    }}
+                  />
+                );
+              })}
+            </div>
+          ))}
+        </div>
       </div>
     ),
     size,
