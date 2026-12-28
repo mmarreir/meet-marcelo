@@ -8,16 +8,16 @@ export function MmLogo({ className = "", animated = false }: { className?: strin
       aria-hidden="true"
       style={{
         filter:
-          "drop-shadow(0 0 4px hsl(32 100% 50% / 0.9)) drop-shadow(0 0 14px hsl(30 100% 45% / 0.55)) drop-shadow(0 0 32px hsl(28 100% 42% / 0.35))",
+          "drop-shadow(0 0 3px hsl(40 100% 62% / 0.95)) drop-shadow(0 0 10px hsl(34 100% 52% / 0.75)) drop-shadow(0 0 28px hsl(30 100% 45% / 0.5)) drop-shadow(0 0 64px hsl(28 100% 42% / 0.32))",
       }}
     >
       {MM_RASTER.map((cell, index) => (
         <rect
           key={`${cell.col},${cell.row}`}
-          x={cell.col + 0.06}
-          y={cell.row + 0.06}
-          width={0.88}
-          height={0.88}
+          x={cell.col + 0.04}
+          y={cell.row + 0.04}
+          width={0.92}
+          height={0.92}
           fill={`hsl(38 100% ${cell.light}%)`}
           className={animated ? "mm-cell" : undefined}
           style={animated ? { animationDelay: `${Math.min(index * 3, 450)}ms` } : undefined}

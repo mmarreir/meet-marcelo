@@ -5,9 +5,9 @@ export type MmCell = { col: number; row: number; light: number };
 
 const M_W = 19;
 const M_H = 25;
-const HALF_WIDTH = 2.7;
-const SHEAR = 0.16;
-const GRID_W = 46;
+const HALF_WIDTH = 3.1;
+const SHEAR = 0.2;
+const GRID_W = 52;
 const GRID_H = 30;
 
 const SEGMENTS: ReadonlyArray<[[number, number], [number, number]]> = [
@@ -44,7 +44,7 @@ const addCell = (col: number, row: number) => {
   if (col >= 0 && col < GRID_W && row >= 0 && row < GRID_H) lit.add(`${col},${row}`);
 };
 
-for (const [offsetCol, offsetRow] of [[2, 1], [20, 9]] as const) {
+for (const [offsetCol, offsetRow] of [[2, 1], [23, 9]] as const) {
   for (let row = 0; row < M_H; row += 1) {
     const shear = (M_H - 1 - row) * SHEAR;
     for (let col = 0; col < M_W; col += 1) {
@@ -64,7 +64,8 @@ for (const key of lit) {
 lit.clear();
 for (const key of shifted) lit.add(key);
 
-for (const row of [3, 6, 9, 12, 15, 18, 21, 24, 27]) {
+const trails = new Set<string>();
+for (const row of [2, 5, 8, 11, 14, 17, 20, 23, 26, 29]) {
   const cols = [...lit]
     .map((key) => key.split(",").map(Number))
     .filter(([, r]) => r === row)
@@ -72,10 +73,20 @@ for (const row of [3, 6, 9, 12, 15, 18, 21, 24, 27]) {
   if (cols.length === 0) continue;
   const min = Math.min(...cols);
   const max = Math.max(...cols);
-  const leftRun = 2 + Math.floor(hash(row, 7) * 5);
-  const rightRun = 2 + Math.floor(hash(row, 13) * 5);
-  for (let c = min - leftRun; c < min; c += 1) if (hash(c, row) > 0.25) addCell(c, row);
-  for (let c = max + 1; c <= max + rightRun; c += 1) if (hash(c, row) > 0.25) addCell(c, row);
+  const leftRun = 3 + Math.floor(hash(row, 7) * 5);
+  const rightRun = 3 + Math.floor(hash(row, 13) * 5);
+  for (let c = min - leftRun; c < min; c += 1) {
+    if (hash(c, row) > 0.25) {
+      addCell(c, row);
+      trails.add(`${c},${row}`);
+    }
+  }
+  for (let c = max + 1; c <= max + rightRun; c += 1) {
+    if (hash(c, row) > 0.25) {
+      addCell(c, row);
+      trails.add(`${c},${row}`);
+    }
+  }
 }
 
 export const MM_GRID_W = GRID_W;
@@ -84,17 +95,20 @@ export const MM_GRID_H = GRID_H;
 export const MM_RASTER: MmCell[] = [...lit]
   .map((key) => {
     const [col, row] = key.split(",").map(Number);
+    const h = hash(col, row);
+    if (trails.has(key)) {
+      return { col, row, light: Math.round(36 + h * 14) };
+    }
     const neighbors = [
       [col - 1, row],
       [col + 1, row],
       [col, row - 1],
       [col, row + 1],
     ];
-    const isEdge = neighbors.some(([c, r]) => !lit.has(`${c},${r}`));
-    const h = hash(col, row);
-    let light = 58 + h * 18;
-    if (isEdge) light -= 12;
-    if (h > 0.93) light = 86;
+    const interior = neighbors.every(([c, r]) => lit.has(`${c},${r}`));
+    // Cores yellow-white, edges dark orange.
+    let light = interior ? 72 + h * 12 : 42 + h * 10;
+    if (interior && h > 0.85) light = 88;
     return { col, row, light: Math.round(light) };
   })
   .sort((a, b) => a.row - b.row || a.col - b.col);

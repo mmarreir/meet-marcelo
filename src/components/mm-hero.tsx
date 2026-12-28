@@ -30,7 +30,7 @@ export function MmHero({ active }: { active: boolean }) {
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center overflow-hidden"
     >
-      <MmLogo className="h-auto w-[min(88vw,760px)] opacity-90" />
+      <MmLogo className="h-auto w-[min(88vw,760px)] brightness-125" />
     </div>
   );
 }
