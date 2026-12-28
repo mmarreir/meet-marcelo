@@ -123,6 +123,21 @@ body {
   animation: mm-boot 120ms ease-out both;
 }
 
+.thinking-dot {
+  animation: thinking-dot 1.2s ease-in-out infinite;
+}
+
+@keyframes thinking-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
 .mm-pixel-leading {
   background-color: hsl(38 100% 74%);
   box-shadow:
@@ -300,6 +315,11 @@ body {
 
   .mm-pixel-leading {
     animation: none !important;
+  }
+
+  .thinking-dot {
+    animation: none !important;
+    opacity: 1 !important;
   }
 
   .mm-glitch-slice {

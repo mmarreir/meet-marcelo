@@ -310,7 +310,7 @@ export function EasterEggTerminal({
         onClick={onRestore}
         aria-label="Expand SHELL panel"
         aria-expanded={false}
-        className="fixed right-0 top-1/2 z-50 -translate-y-1/2 border border-r-0 border-border bg-[hsl(var(--background)/0.98)] px-2 py-4 text-xs font-semibold uppercase tracking-[0.2em] text-accent shadow-lg transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 [writing-mode:vertical-rl]"
+        className="fixed right-0 top-[112px] z-50 flex w-[104px] items-center justify-between border border-l-4 border-l-accent border-r-0 border-border bg-[hsl(var(--background)/0.98)] px-3 py-3 text-left text-xs font-semibold uppercase tracking-[0.2em] text-accent shadow-[inset_0_-2px_0_hsl(38_100%_62%),0_4px_16px_hsl(30_30%_2%/0.6)] transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         SHELL
       </button>

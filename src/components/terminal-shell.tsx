@@ -111,21 +111,28 @@ export function TerminalShell() {
     animatePanelOut(panelRef.current, () => { setSelectedTab(id); requestAnimationFrame(() => panelRef.current && animatePanelIn(panelRef.current)); });
   }, []);
 
-  // Only one side panel at a time. Opening a panel always expands it;
-  // minimizing keeps it mounted as a right-edge rail; closing unmounts it.
+  const [askUnread, setAskUnread] = useState(0);
+  const askMinimizedRef = useRef(false);
+
+  useEffect(() => {
+    askMinimizedRef.current = askMinimized;
+  }, [askMinimized]);
+
+  // Only one panel expanded at a time. Opening a panel expands it and
+  // minimizes (keeps mounted) the other, so both can sit as tabs.
+  // Closing unmounts.
   const openShell = useCallback(() => {
-    setAskOpen(false);
-    setAskMinimized(false);
+    if (askOpen && !askMinimized) setAskMinimized(true);
     setShellMinimized(false);
     setShellOpen(true);
-  }, []);
+  }, [askOpen, askMinimized]);
 
   const openAsk = useCallback(() => {
-    setShellOpen(false);
-    setShellMinimized(false);
+    if (shellOpen && !shellMinimized) setShellMinimized(true);
     setAskMinimized(false);
+    setAskUnread(0);
     setAskOpen(true);
-  }, []);
+  }, [shellOpen, shellMinimized]);
 
   const closeShell = useCallback(() => {
     setShellOpen(false);
@@ -142,18 +149,19 @@ export function TerminalShell() {
       setShellMinimized(false);
       return;
     }
-    if (shellOpen) closeShell();
+    if (shellOpen) setShellMinimized(true);
     else openShell();
-  }, [shellMinimized, shellOpen, closeShell, openShell]);
+  }, [shellMinimized, shellOpen, openShell]);
 
   const toggleAsk = useCallback(() => {
     if (askMinimized) {
       setAskMinimized(false);
+      setAskUnread(0);
       return;
     }
-    if (askOpen) closeAsk();
+    if (askOpen) setAskMinimized(true);
     else openAsk();
-  }, [askMinimized, askOpen, closeAsk, openAsk]);
+  }, [askMinimized, askOpen, openAsk]);
 
   useEffect(() => {
     activeTabRef.current = activeTab;
@@ -225,12 +233,12 @@ export function TerminalShell() {
           target.isContentEditable);
       if (isField && !shellOpen) return;
       event.preventDefault();
-      // Backtick restores a minimized SHELL, toggles an expanded one, and
-      // opens (and expands) it otherwise — always closing ASK.
+      // Backtick restores a minimized SHELL, minimizes an expanded one,
+      // and opens (and expands) it otherwise.
       if (shellMinimized) {
         setShellMinimized(false);
       } else if (shellOpen) {
-        closeShell();
+        setShellMinimized(true);
       } else {
         openShell();
       }
@@ -369,7 +377,11 @@ export function TerminalShell() {
           />
         </div>
 
-        <main className="relative z-10 min-h-0 flex-1 overflow-hidden">
+        <main
+          className={`relative z-10 min-h-0 flex-1 overflow-hidden transition-[margin] duration-300 ease-out ${
+            isDesktop && ((shellOpen && !shellMinimized) || (askOpen && !askMinimized)) ? "md:mr-[432px]" : ""
+          }`}
+        >
           <div
             id="panel"
             tabIndex={-1}
@@ -456,8 +468,15 @@ export function TerminalShell() {
           open
           desktop={isDesktop}
           minimized={askMinimized}
+          unread={askUnread}
+          onNewAnswer={() => {
+            if (askMinimizedRef.current) setAskUnread((count) => count + 1);
+          }}
           onMinimize={() => setAskMinimized(true)}
-          onRestore={() => setAskMinimized(false)}
+          onRestore={() => {
+            setAskMinimized(false);
+            setAskUnread(0);
+          }}
           onClose={closeAsk}
           onNavigate={(id) => {
             selectTab(id);

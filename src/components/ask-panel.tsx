@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowUp, Minus, Plus, X } from "lucide-react";
+import { ArrowUp, Minus, X } from "lucide-react";
 import { QA, matchQa, type QaEntry } from "@/lib/qa";
 
 type TabValue = QaEntry["tab"];
@@ -43,11 +43,20 @@ type ChatMessage = {
   stats?: { device: string; tokPerSec: number };
 };
 
-const GENERATING_PHRASES = [
-  "Thinking…",
-  "Computing…",
-  "Checking the Q&A context…",
-  "Composing an answer…",
+// Claude-style spinner verbs, rotated while the model works.
+const THINKING_VERBS = [
+  "Contemplating",
+  "Pondering",
+  "Cogitating",
+  "Musing",
+  "Ruminating",
+  "Thinking",
+  "Deliberating",
+  "Deciphering",
+  "Unpacking",
+  "Brewing",
+  "Cooking",
+  "Crunching",
 ] as const;
 
 const SUGGESTIONS = [
@@ -303,6 +312,8 @@ export function AskPanel({
   open,
   desktop = false,
   minimized = false,
+  unread = 0,
+  onNewAnswer,
   onMinimize,
   onRestore,
   onClose,
@@ -311,6 +322,8 @@ export function AskPanel({
   open: boolean;
   desktop?: boolean;
   minimized?: boolean;
+  unread?: number;
+  onNewAnswer?: () => void;
   onMinimize?: () => void;
   onRestore?: () => void;
   onClose: () => void;
@@ -325,6 +338,7 @@ export function AskPanel({
   const preloadState = useSyncExternalStore(subscribeAskModelState, getAskModelState, getAskModelState);
   const modelLoaded = preloadState.status === "ready" || cachedPipeline !== null;
   const inputRef = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const cancelledRef = useRef(false);
   const requestRef = useRef(0);
   const messageIdRef = useRef(0);
@@ -333,14 +347,24 @@ export function AskPanel({
     if (open && !minimized) inputRef.current?.focus();
   }, [open, minimized]);
 
+  // Always pin to the latest message, like ChatGPT/Claude.
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (!node) return;
+    node.scrollTo({
+      top: node.scrollHeight,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  }, [thread, status, minimized]);
+
   useEffect(() => {
     if (status !== "generating") {
       setActivityIndex(0);
       return;
     }
     const interval = setInterval(() => {
-      setActivityIndex((index) => (index + 1) % GENERATING_PHRASES.length);
-    }, 900);
+      setActivityIndex((index) => (index + 1) % THINKING_VERBS.length);
+    }, 2200);
     return () => clearInterval(interval);
   }, [status]);
 
@@ -351,11 +375,14 @@ export function AskPanel({
       <button
         type="button"
         onClick={onRestore}
-        aria-label="Expand ASK panel"
+        aria-label={`Expand ASK panel${unread > 0 ? `, ${unread} new answer${unread > 1 ? "s" : ""}` : ""}`}
         aria-expanded={false}
-        className="fixed right-0 top-1/2 z-50 -translate-y-1/2 border border-r-0 border-border bg-[hsl(var(--background)/0.98)] px-2 py-4 text-xs font-semibold uppercase tracking-[0.2em] text-accent shadow-lg transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 [writing-mode:vertical-rl]"
+        className="fixed right-0 top-[176px] z-50 flex w-[104px] items-center justify-between border border-l-4 border-l-accent border-r-0 border-border bg-[hsl(var(--background)/0.98)] px-3 py-3 text-left text-xs font-semibold uppercase tracking-[0.2em] text-accent shadow-[inset_0_-2px_0_hsl(38_100%_62%),0_4px_16px_hsl(30_30%_2%/0.6)] transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         ASK
+        {unread > 0 ? (
+          <span className="rounded-full bg-accent px-1.5 text-[11px] font-bold leading-5 text-accent-foreground">{unread}</span>
+        ) : null}
       </button>
     );
   }
@@ -364,6 +391,7 @@ export function AskPanel({
 
   function pushMessage(message: Omit<ChatMessage, "id">) {
     setThread((previous) => [...previous, { ...message, id: ++messageIdRef.current }]);
+    if (message.role === "assistant") onNewAnswer?.();
   }
 
   async function ask(rawQuery: string) {
@@ -544,7 +572,7 @@ export function AskPanel({
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto pr-1">
           <p className="text-xs leading-relaxed text-muted-foreground">
             Retrieval answers are instant. Everything else is generated on your device — ask about Marcelo or anything else.
           </p>
@@ -634,8 +662,15 @@ export function AskPanel({
         ) : null}
 
         {status === "generating" ? (
-          <p className="mt-4 text-sm text-muted-foreground" aria-live="polite">
-            {GENERATING_PHRASES[activityIndex]} from the Q&amp;A context…
+          <p className="mt-4 flex items-baseline gap-1 text-sm text-muted-foreground" aria-live="polite">
+            <span>{THINKING_VERBS[activityIndex]}</span>
+            <span aria-hidden="true" className="inline-flex gap-0.5">
+              {[0, 1, 2].map((dot) => (
+                <span key={dot} className="thinking-dot" style={{ animationDelay: `${dot * 0.2}s` }}>
+                  ·
+                </span>
+              ))}
+            </span>
           </p>
         ) : null}
 
@@ -670,25 +705,12 @@ export function AskPanel({
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            void ask(query);
+            const sent = query;
+            setQuery("");
+            void ask(sent);
           }}
           className="mt-3 flex shrink-0 items-center gap-2 border border-border bg-background/60 p-2 focus-within:ring-2 focus-within:ring-accent/60"
         >
-          <button
-            type="button"
-            aria-label="New chat"
-            title="New chat"
-            disabled={busy}
-            onClick={() => {
-              setThread([]);
-              setQuery("");
-              setError(null);
-              setStatus("idle");
-            }}
-            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center border border-border text-muted-foreground transition-colors hover:border-accent/70 hover:text-accent disabled:opacity-50"
-          >
-            <Plus className="h-4 w-4" />
-          </button>
           <label htmlFor="ask-panel-input" className="sr-only">
             Ask a question about Marcelo
           </label>
