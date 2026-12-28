@@ -8,22 +8,50 @@ const BOOT_LINES = [
   "loading skills: c++ bazel grpc protobuf … ok",
   "ready.",
 ] as const;
-const LINE_INTERVAL_MS = 160;
 const PIXEL_COLS = 40;
 const PIXEL_ROWS = 4;
 const AUTO_ENTER_MS = 1000;
 
+// Accelerating tick ladder (ms from mount), one column per tick: ignition
+// 110 ms, build 84 ms, surge 65 ms, burst 52 ms, with 150 ms breaths at
+// the 20% and 55% milestones. Total fill: ~3,189 ms. Lines appear at the
+// milestones (col 1, col 9, col 23). Shape follows
+// docs/superpowers/research/2026-12-28-satisfying-progress-animation.md,
+// scaled slower so the boot can actually be read.
+const TICK_SCHEDULE: number[] = (() => {
+  const times: number[] = [0];
+  let t = 0;
+  for (let i = 0; i < 7; i++) {
+    t += 110;
+    times.push(t);
+  }
+  t += 150;
+  times.push(t);
+  for (let i = 0; i < 13; i++) {
+    t += 84;
+    times.push(t);
+  }
+  t += 150;
+  times.push(t);
+  for (let i = 0; i < 11; i++) {
+    t += 65;
+    times.push(t);
+  }
+  for (let i = 0; i < 6; i++) {
+    t += 52;
+    times.push(t);
+  }
+  return times;
+})();
+
 export function Bootloader({ onEnter }: { onEnter: () => void }) {
-  const [linesShown, setLinesShown] = useState(0);
+  const [columnsFilled, setColumnsFilled] = useState(0);
   const [showEnter, setShowEnter] = useState(false);
   const enteredRef = useRef(false);
   const onEnterRef = useRef(onEnter);
   const enterRef = useRef<() => void>(() => {});
   const enterButtonRef = useRef<HTMLButtonElement>(null);
-  const columnsFilled =
-    linesShown >= BOOT_LINES.length
-      ? PIXEL_COLS
-      : Math.round((linesShown / BOOT_LINES.length) * PIXEL_COLS);
+  const linesShown = columnsFilled >= 23 ? 3 : columnsFilled >= 9 ? 2 : columnsFilled >= 1 ? 1 : 0;
 
   useEffect(() => {
     onEnterRef.current = onEnter;
@@ -36,9 +64,9 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
   }, [showEnter]);
 
   useEffect(() => {
-    let interval: ReturnType<typeof setInterval> | undefined;
-    let reduced: ReturnType<typeof setTimeout> | undefined;
+    let frame: number | undefined;
     let autoEnter: ReturnType<typeof setTimeout> | undefined;
+    let startTime: number | undefined;
 
     const clearAutoEnter = () => {
       if (autoEnter !== undefined) {
@@ -50,8 +78,8 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
     const enter = () => {
       if (enteredRef.current) return;
       enteredRef.current = true;
-      if (interval !== undefined) {
-        clearInterval(interval);
+      if (frame !== undefined) {
+        cancelAnimationFrame(frame);
       }
       clearAutoEnter();
       window.removeEventListener("keydown", handleKeyDown);
@@ -69,35 +97,41 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
 
     enterRef.current = enter;
 
+    window.addEventListener("keydown", handleKeyDown);
+
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      reduced = setTimeout(() => {
-        setLinesShown(BOOT_LINES.length);
+      const reduced = setTimeout(() => {
+        setColumnsFilled(PIXEL_COLS);
         setShowEnter(true);
         scheduleAutoEnter();
       }, 0);
+      return () => {
+        clearTimeout(reduced);
+        clearAutoEnter();
+        window.removeEventListener("keydown", handleKeyDown);
+      };
     } else {
-      let count = 0;
-      interval = setInterval(() => {
-        count += 1;
-        setLinesShown(count);
-        if (count >= BOOT_LINES.length) {
-          if (interval !== undefined) {
-            clearInterval(interval);
-          }
+      const tick = (now: number) => {
+        if (startTime === undefined) startTime = now;
+        const elapsed = now - startTime;
+        let filled = 0;
+        while (filled < TICK_SCHEDULE.length && TICK_SCHEDULE[filled] <= elapsed) {
+          filled += 1;
+        }
+        if (filled > 0) setColumnsFilled(filled);
+        if (filled >= PIXEL_COLS) {
           setShowEnter(true);
           scheduleAutoEnter();
+          return;
         }
-      }, LINE_INTERVAL_MS);
+        frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
     }
 
-    window.addEventListener("keydown", handleKeyDown);
-
     return () => {
-      if (interval !== undefined) {
-        clearInterval(interval);
-      }
-      if (reduced !== undefined) {
-        clearTimeout(reduced);
+      if (frame !== undefined) {
+        cancelAnimationFrame(frame);
       }
       clearAutoEnter();
       window.removeEventListener("keydown", handleKeyDown);
