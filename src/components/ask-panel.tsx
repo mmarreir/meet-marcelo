@@ -14,6 +14,7 @@ type TextGenPipeline = (
     max_new_tokens?: number;
     temperature?: number;
     top_p?: number;
+    top_k?: number;
     repetition_penalty?: number;
     do_sample?: boolean;
     return_full_text?: boolean;
@@ -76,11 +77,11 @@ function loadingPhaseLabel(progress: ProgressState | null): string {
 type Status = "idle" | "loading" | "generating" | "ready" | "error" | "cancelled";
 
 const MODEL_ID = "onnx-community/Qwen2.5-0.5B-Instruct";
-// q4f16, ~461 MiB, downloaded only when the user taps "Load Local AI" (or
-// asks a question that needs the model) and then cached by the browser.
-// WebGPU is preferred, WASM is the fallback. The 1.5B build was tested
-// live and produced symbol gibberish on WebGPU, so the 0.5B stays.
-const MODEL_QUANTIZATION = "q4f16";
+// dtype "auto": q4f16 only when the GPU supports shader-f16, otherwise q4.
+// Forcing q4f16 without shader-f16 produces symbol gibberish. Downloaded
+// only when the user taps "Load Local AI" (or asks a generated question)
+// and then cached by the browser. WebGPU preferred, WASM fallback.
+const MODEL_QUANTIZATION = "auto";
 const GENERAL_PROMPT =
   "You are a friendly chat assistant on a portfolio site. Answer the user's question concisely in one to three sentences. " +
   "If you don't know, say so. Do not pretend to be Marcelo Marreiros and do not invent facts about him. " +
@@ -417,11 +418,13 @@ export function AskPanel({
       }
       const startedAt = performance.now();
       const output = await generator(messages, {
-        // Short, cool generation keeps a 0.5B model from rambling.
-        max_new_tokens: isGeneral ? 32 : 48,
-        temperature: isGeneral ? 0.2 : 0.3,
-        top_p: 0.9,
-        repetition_penalty: 1.3,
+        // Model's own generation_config defaults (temp 0.7 / top_p 0.8 /
+        // top_k 20 / rep 1.1); grounded answers run a little cooler.
+        max_new_tokens: 64,
+        temperature: isGeneral ? 0.7 : 0.5,
+        top_p: isGeneral ? 0.8 : 0.85,
+        top_k: 20,
+        repetition_penalty: 1.1,
         do_sample: true,
         return_full_text: false,
       });
@@ -517,7 +520,7 @@ export function AskPanel({
           <div>
             <p className="mono text-xs uppercase tracking-[0.2em] text-accent">ASK MARCELO</p>
             <p className="mono mt-1 text-[11px] uppercase tracking-[0.15em] text-muted-foreground">
-              Local · Qwen2.5-0.5B-Instruct · q4f16
+              Local · Qwen2.5-0.5B-Instruct · auto dtype
             </p>
           </div>
           <div className="flex items-center gap-2">
