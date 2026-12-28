@@ -14,8 +14,8 @@ const GRID_H = 46;
 const SEGMENTS: ReadonlyArray<{ a: [number, number]; b: [number, number]; halfWidth: number }> = [
   { a: [2, 0], b: [2, 31], halfWidth: STEM_HALF_WIDTH },
   { a: [21.5, 0], b: [21.5, 31], halfWidth: STEM_HALF_WIDTH },
-  { a: [2, 0], b: [12, 15], halfWidth: DIAGONAL_HALF_WIDTH },
-  { a: [21.5, 0], b: [12, 15], halfWidth: DIAGONAL_HALF_WIDTH },
+  { a: [2, 0], b: [12, 17], halfWidth: DIAGONAL_HALF_WIDTH },
+  { a: [21.5, 0], b: [12, 17], halfWidth: DIAGONAL_HALF_WIDTH },
 ];
 
 function distToSegment(
@@ -45,7 +45,7 @@ const addCell = (col: number, row: number) => {
   if (col >= 0 && col < GRID_W && row >= 0 && row < GRID_H) lit.add(`${col},${row}`);
 };
 
-for (const [offsetCol, offsetRow] of [[2, 1], [22, 11]] as const) {
+for (const [offsetCol, offsetRow] of [[2, 1], [23, 11]] as const) {
   for (let row = 0; row < M_H; row += 1) {
     const shear = (M_H - 1 - row) * SHEAR;
     for (let col = 0; col < M_W; col += 1) {
@@ -120,7 +120,7 @@ export const MM_RASTER: MmCell[] = [...lit]
     const [col, row] = key.split(",").map(Number);
     const h = hash(col, row);
     if (trails.has(key)) {
-      return { col, row, light: Math.round(26 + h * 10) };
+      return { col, row, light: Math.round(24 + h * 8) };
     }
     // Grade by depth: boundary dark orange, majority mid-amber, cores yellow-white.
     const d = depth.get(key) ?? 1;
