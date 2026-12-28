@@ -78,7 +78,8 @@ type Status = "idle" | "loading" | "generating" | "ready" | "error" | "cancelled
 const MODEL_ID = "onnx-community/Qwen2.5-0.5B-Instruct";
 // q4f16, ~461 MiB, downloaded only when the user taps "Load Local AI" (or
 // asks a question that needs the model) and then cached by the browser.
-// WebGPU is preferred, WASM is the fallback.
+// WebGPU is preferred, WASM is the fallback. The 1.5B build was tested
+// live and produced symbol gibberish on WebGPU, so the 0.5B stays.
 const MODEL_QUANTIZATION = "q4f16";
 const GENERAL_PROMPT =
   "You are a friendly chat assistant on a portfolio site. Answer the user's question concisely in one to three sentences. " +
@@ -718,7 +719,7 @@ export function AskPanel({
 
         <p className="mt-2 shrink-0 text-[11px] leading-relaxed text-muted-foreground">
           Runs locally (WebGPU preferred, WASM fallback). CV answers use the Q&amp;A context only; general answers use
-          the model&apos;s own knowledge — a 0.5B model can be wrong, so check the CV or LinkedIn for the authoritative
+          the model&apos;s own knowledge — a small model can be wrong, so check the CV or LinkedIn for the authoritative
           version.
         </p>
       </div>

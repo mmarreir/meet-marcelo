@@ -17,7 +17,7 @@ export const QA: QaEntry[] = [
     q: "Which model powers Ask?",
     keywords: ["qwen", "which model", "what model", "powered by", "llm", "ai model", "local model", "gpt", "chatbot", "ask model"],
     answer:
-      "Ask runs Qwen2.5-0.5B-Instruct locally in your browser, with no server or API keys. Matched questions answer instantly from the Q&A set; anything else is generated on your device from those facts only, so a small model can still get things wrong. Check the CV or LinkedIn for the authoritative version.",
+      "Ask runs Qwen2.5-0.5B-Instruct locally in your browser, with no server or API keys. Matched questions answer instantly from the Q&A set; anything else is generated on your device, so a small model can still get things wrong. Check the CV or LinkedIn for the authoritative version.",
     tab: "summary",
   },
   {
