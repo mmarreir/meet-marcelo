@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { DotMatrixMM } from "@/components/dot-matrix-mm";
 import { MM_COLS, MM_DOTS, MM_ROWS } from "@/lib/mm-grid";
 
-const SPACING = 0.32;
+const SPACING = 0.34;
 const IDLE_AMPLITUDE = 0.25;
 const POINTER_AMPLITUDE = 0.35;
 const LERP = 0.06;
@@ -40,8 +40,8 @@ export function ThreeMmHero({ active }: { active: boolean }) {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
 
-    const geometry = new THREE.SphereGeometry(0.11, 8, 8);
-    const material = new THREE.MeshBasicMaterial({ color: 0xffb03d });
+    const geometry = new THREE.SphereGeometry(0.15, 8, 8);
+    const material = new THREE.MeshBasicMaterial({ color: 0xffc04d });
 
     const mesh = new THREE.InstancedMesh(geometry, material, MM_DOTS.length);
     const dummy = new THREE.Object3D();

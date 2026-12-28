@@ -255,7 +255,10 @@ export function TerminalShell() {
             aria-labelledby={`tab-${activeTab}`}
             className="h-full overflow-y-auto px-4 py-4 sm:px-6 sm:py-6"
           >
-            <div ref={panelRef} className="panel mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8">
+            <div
+              ref={panelRef}
+              className={`panel mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8 ${activeTab === "summary" ? "bg-[hsl(var(--card)/0.38)]" : ""}`}
+            >
               {activeContent}
             </div>
           </div>
