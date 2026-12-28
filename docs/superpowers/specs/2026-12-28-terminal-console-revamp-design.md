@@ -110,17 +110,43 @@ C++ / Bazel / gRPC CV, remapped into terminal panels.
 - `[5] CERTS` — Anthropic featured + other certifications, credential `<details>`.
 - `[6] PROJECTS` — publication panel, Bambu Lab A1 featured-project panel + video.
 
-## Left to the builder (plan stage)
+## Builder calls (minor — settled by the builder check, 2026-12-28)
 
-- Bootloader typing line text/timing and whether the gate repeats on every load
-  (default: every load, auto-dismiss 4s makes it non-blocking).
-- Three.js MM construction: fine dot field derived from the 5×7 M bitmap with italic
-  shear (subdivide each bitmap cell), instanced planes/spheres, rotation limits,
-  pointer-lerp speed, and the WebGL-failure fallback markup.
-- Status bar clock format and whether repo/footer links live in the status bar or
-  tab 6 (default: repo links in tab 6 footer; status bar is SYS/HOST/NAV/clock).
-- SKILLS presence bars: render as filled segments from the existing skills list
-  order only — no invented percentages.
+- Bootloader: exactly the two example lines, ~160ms/line, 4s auto-dismiss from mount,
+  every load (no `sessionStorage`). Client-only overlay so no-JS sees the shell.
+  First key/click enters and that same keydown does not also fire a `1`–`6` switch.
+- Three.js: subdivide each set bitmap cell 3×3 from `MM_DOTS`; `InstancedMesh` of
+  low-poly spheres, amber emissive-ish material. Idle sine rotation ±0.25 rad,
+  pointer target ±0.35 rad with lerp 0.06. `visibilitychange` + active-tab pause.
+  WebGL context failure → `DotMatrixMM` fallback.
+- Status bar: `SYS: ONLINE`; local 24h `HH:MM:SS` clock, 1s interval; hide `HOST`
+  and `NAV` under `sm`, keep the clock. Status bar is in-flow at the bottom.
+- Skills: uniform full presence bar (10 segments) per skill, in `skills` array
+  order, GSAP fill 0.24s on SKILLS mount, `aria-hidden` decorative.
+  `CoreSkillsAutoLink` keeps its links/hover fill, only restyled square.
+- Hash/keys: read hash on mount; invalid/missing → SUMMARY. `history.pushState`
+  on switch (back button works). Roving `tabindex`; arrows/Home/End only while
+  the tablist is focused; `1`–`6` global except with modifiers or in
+  input/textarea/select.
+- Shell: tab bar horizontally scrollable on mobile. `--radius: 0`, body font →
+  mono stack. Keep `.scanlines`/`.dot-grid`/`.mm-dot`, add vignette/bezel.
+  Drop decorative lucide icons for `[01]` labels; keep functional
+  `ArrowUpRight`/`Download`/`ChevronDown`.
+- `content.ts`: data only (no icons — map impact icons in the Summary tab).
+  Keep first Tlantic `<details>` open as today; preserve `next/image` priority
+  avatar, lazy iframes, `video-stable`.
 - File structure: `src/components/bootloader.tsx`, `terminal-shell.tsx`,
-  `three-mm-hero.tsx`, `src/components/tabs/*.tsx`, `src/lib/content.ts`; delete
-  `src/components/terminal-scene.tsx`.
+  `three-mm-hero.tsx`, `src/components/tabs/*.tsx`, `src/lib/content.ts`;
+  delete `src/components/terminal-scene.tsx`.
+- Verify with `npm run lint` + `npm run build` (no test runner) plus manual
+  hash/keyboard/reduced-motion/WebGL-fail checks; check
+  `node_modules/next/dist/docs/` for Next 16 client boundaries before coding.
+
+## User decisions (asked after builder check, 2026-12-28)
+
+- Hero prominence: large visual anchor — big 3D MM centered behind the SUMMARY
+  content, panels semi-transparent so the dots show through.
+- Skill bars: uniform presence-only bars (10 segments, all full, array order).
+  No proficiency ratings supplied; none will be invented.
+- Overflow model: fixed console — shell is 100dvh with bezel, tabs, and status
+  bar fixed; only the active panel scrolls internally.
