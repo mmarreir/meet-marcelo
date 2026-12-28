@@ -96,8 +96,10 @@ export function ThreeMmHero({ active }: { active: boolean }) {
     const startedAt = performance.now();
     let raf = 0;
     let running = false;
+    let contextLost = false;
 
     const renderFrame = () => {
+      if (contextLost) return;
       const elapsed = (performance.now() - startedAt) / 1000;
       current.x += (pointer.x - current.x) * LERP;
       current.y += (pointer.y - current.y) * LERP;
@@ -120,6 +122,13 @@ export function ThreeMmHero({ active }: { active: boolean }) {
     const stopLoop = () => {
       running = false;
       cancelAnimationFrame(raf);
+    };
+
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      contextLost = true;
+      stopLoop();
+      setWebglFailed(true);
     };
 
     const onPointerMove = (event: PointerEvent) => {
@@ -155,6 +164,7 @@ export function ThreeMmHero({ active }: { active: boolean }) {
 
     window.addEventListener("resize", onResize);
     document.addEventListener("visibilitychange", onVisibilityChange);
+    canvas.addEventListener("webglcontextlost", onContextLost);
 
     controlsRef.current = {
       setActive: (value: boolean) => {
@@ -171,6 +181,7 @@ export function ThreeMmHero({ active }: { active: boolean }) {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("resize", onResize);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      canvas.removeEventListener("webglcontextlost", onContextLost);
       controlsRef.current = null;
       mesh.dispose();
       geometry.dispose();

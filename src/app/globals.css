@@ -35,11 +35,6 @@
   outline-offset: 2px;
 }
 
-/* Skip-link target is only focused programmatically (tabIndex -1), not tabbed to. */
-main:focus {
-  outline: none;
-}
-
 a,
 button,
 summary {

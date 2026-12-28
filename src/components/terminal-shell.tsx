@@ -187,12 +187,19 @@ export function TerminalShell() {
 
   return (
     <>
-      <div className="bezel relative flex h-[100dvh] flex-col overflow-hidden">
+      <div
+        className="bezel relative flex h-[100dvh] flex-col overflow-hidden"
+        inert={mounted && !booted}
+      >
         <ThreeMmHero active={booted && activeTab === "summary"} />
         <div aria-hidden="true" className="vignette" />
 
         <a
           href="#panel"
+          onClick={(event) => {
+            event.preventDefault();
+            document.getElementById("panel")?.focus({ preventScroll: true });
+          }}
           className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-4 focus-visible:top-4 focus-visible:z-[60] focus-visible:border focus-visible:border-accent focus-visible:bg-accent focus-visible:px-4 focus-visible:py-3 focus-visible:text-sm focus-visible:font-semibold focus-visible:text-accent-foreground"
         >
           Skip to content
@@ -200,7 +207,7 @@ export function TerminalShell() {
 
         <header className="relative z-10 flex min-h-11 items-center gap-3 border-b border-border bg-[hsl(var(--background)/0.85)] px-4 py-2 sm:px-6">
           <DotMatrixMM className="h-7 w-auto shrink-0" />
-          <p className="mono text-xs tracking-[0.2em] text-accent sm:text-sm">MARCELO // SOFTWARE ENGINEER</p>
+          <h1 className="mono text-xs tracking-[0.2em] text-accent sm:text-sm">MARCELO // SOFTWARE ENGINEER</h1>
         </header>
 
         <div
@@ -224,6 +231,7 @@ export function TerminalShell() {
                 aria-controls="panel"
                 tabIndex={isActive ? 0 : -1}
                 onClick={(event) => {
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
                   event.preventDefault();
                   selectTab(tab.id);
                 }}
@@ -239,15 +247,17 @@ export function TerminalShell() {
           })}
         </div>
 
-        <main
-          id="panel"
-          tabIndex={-1}
-          role="tabpanel"
-          aria-labelledby={`tab-${activeTab}`}
-          className="relative z-10 min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6"
-        >
-          <div ref={panelRef} className="panel mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8">
-            {activeContent}
+        <main className="relative z-10 min-h-0 flex-1 overflow-hidden">
+          <div
+            id="panel"
+            tabIndex={-1}
+            role="tabpanel"
+            aria-labelledby={`tab-${activeTab}`}
+            className="h-full overflow-y-auto px-4 py-4 sm:px-6 sm:py-6"
+          >
+            <div ref={panelRef} className="panel mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8">
+              {activeContent}
+            </div>
           </div>
         </main>
 

@@ -13,10 +13,17 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
   const enteredRef = useRef(false);
   const onEnterRef = useRef(onEnter);
   const enterRef = useRef<() => void>(() => {});
+  const enterButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     onEnterRef.current = onEnter;
   }, [onEnter]);
+
+  useEffect(() => {
+    if (showEnter) {
+      enterButtonRef.current?.focus({ preventScroll: true });
+    }
+  }, [showEnter]);
 
   useEffect(() => {
     const timers: {
@@ -119,6 +126,7 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
         </div>
         {showEnter ? (
           <button
+            ref={enterButtonRef}
             type="button"
             aria-label="Enter portfolio"
             onClick={() => enterRef.current()}
