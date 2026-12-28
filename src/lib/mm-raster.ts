@@ -6,7 +6,7 @@ export type MmCell = { col: number; row: number; light: number };
 const M_W = 24;
 const M_H = 32;
 const STEM_HALF_WIDTH = 4.4;
-const DIAGONAL_HALF_WIDTH = 3.6;
+const DIAGONAL_HALF_WIDTH = 4.0;
 const SHEAR = 0.26;
 const GRID_W = 64;
 const GRID_H = 46;
@@ -14,8 +14,8 @@ const GRID_H = 46;
 const SEGMENTS: ReadonlyArray<{ a: [number, number]; b: [number, number]; halfWidth: number }> = [
   { a: [2, 0], b: [2, 31], halfWidth: STEM_HALF_WIDTH },
   { a: [21.5, 0], b: [21.5, 31], halfWidth: STEM_HALF_WIDTH },
-  { a: [2, 0], b: [12, 18], halfWidth: DIAGONAL_HALF_WIDTH },
-  { a: [21.5, 0], b: [12, 18], halfWidth: DIAGONAL_HALF_WIDTH },
+  { a: [2, 0], b: [12, 15], halfWidth: DIAGONAL_HALF_WIDTH },
+  { a: [21.5, 0], b: [12, 15], halfWidth: DIAGONAL_HALF_WIDTH },
 ];
 
 function distToSegment(
@@ -45,7 +45,7 @@ const addCell = (col: number, row: number) => {
   if (col >= 0 && col < GRID_W && row >= 0 && row < GRID_H) lit.add(`${col},${row}`);
 };
 
-for (const [offsetCol, offsetRow] of [[2, 1], [20, 11]] as const) {
+for (const [offsetCol, offsetRow] of [[2, 1], [22, 11]] as const) {
   for (let row = 0; row < M_H; row += 1) {
     const shear = (M_H - 1 - row) * SHEAR;
     for (let col = 0; col < M_W; col += 1) {
@@ -89,17 +89,30 @@ for (const row of [2, 6, 9, 13, 16, 20, 23, 27, 30, 34, 38, 42]) {
 export const MM_GRID_W = GRID_W;
 export const MM_GRID_H = GRID_H;
 
-// Distance (in cells) from each lit cell to the nearest unlit cell.
+// Distance (in cells) from each lit cell to the nearest unlit cell:
+// seed boundary cells at depth 1, then relax inward.
 const depth = new Map<string, number>();
-for (const key of lit) depth.set(key, 1);
-for (let pass = 0; pass < 6; pass += 1) {
+for (const key of lit) {
+  const [col, row] = key.split(",").map(Number);
+  const isBoundary = [[col - 1, row], [col + 1, row], [col, row - 1], [col, row + 1]].some(
+    ([c, r]) => !lit.has(`${c},${r}`),
+  );
+  depth.set(key, isBoundary ? 1 : Number.POSITIVE_INFINITY);
+}
+for (let pass = 0; pass < 8; pass += 1) {
+  let changed = false;
   for (const [key, d] of depth) {
     const [col, row] = key.split(",").map(Number);
     for (const [c, r] of [[col - 1, row], [col + 1, row], [col, row - 1], [col, row + 1]]) {
       const nk = `${c},${r}`;
-      if (lit.has(nk) && (depth.get(nk) ?? 0) < d + 1) depth.set(nk, d + 1);
+      const nd = depth.get(nk);
+      if (nd !== undefined && nd > d + 1) {
+        depth.set(nk, d + 1);
+        changed = true;
+      }
     }
   }
+  if (!changed) break;
 }
 
 export const MM_RASTER: MmCell[] = [...lit]
@@ -107,7 +120,7 @@ export const MM_RASTER: MmCell[] = [...lit]
     const [col, row] = key.split(",").map(Number);
     const h = hash(col, row);
     if (trails.has(key)) {
-      return { col, row, light: Math.round(30 + h * 12) };
+      return { col, row, light: Math.round(26 + h * 10) };
     }
     // Grade by depth: boundary dark orange, majority mid-amber, cores yellow-white.
     const d = depth.get(key) ?? 1;
