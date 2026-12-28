@@ -5,16 +5,17 @@ export type MmCell = { col: number; row: number; light: number };
 
 const M_W = 24;
 const M_H = 32;
-const HALF_WIDTH = 4.4;
-const SHEAR = 0.2;
+const STEM_HALF_WIDTH = 4.4;
+const DIAGONAL_HALF_WIDTH = 3.6;
+const SHEAR = 0.26;
 const GRID_W = 64;
 const GRID_H = 46;
 
-const SEGMENTS: ReadonlyArray<[[number, number], [number, number]]> = [
-  [[2, 0], [2, 31]],
-  [[21.5, 0], [21.5, 31]],
-  [[2, 0], [12, 18]],
-  [[21.5, 0], [12, 18]],
+const SEGMENTS: ReadonlyArray<{ a: [number, number]; b: [number, number]; halfWidth: number }> = [
+  { a: [2, 0], b: [2, 31], halfWidth: STEM_HALF_WIDTH },
+  { a: [21.5, 0], b: [21.5, 31], halfWidth: STEM_HALF_WIDTH },
+  { a: [2, 0], b: [12, 18], halfWidth: DIAGONAL_HALF_WIDTH },
+  { a: [21.5, 0], b: [12, 18], halfWidth: DIAGONAL_HALF_WIDTH },
 ];
 
 function distToSegment(
@@ -31,7 +32,7 @@ function distToSegment(
 }
 
 function isMLit(localX: number, localY: number): boolean {
-  return SEGMENTS.some(([a, b]) => distToSegment(localX, localY, a, b) <= HALF_WIDTH);
+  return SEGMENTS.some(({ a, b, halfWidth }) => distToSegment(localX, localY, a, b) <= halfWidth);
 }
 
 function hash(col: number, row: number): number {
@@ -44,7 +45,7 @@ const addCell = (col: number, row: number) => {
   if (col >= 0 && col < GRID_W && row >= 0 && row < GRID_H) lit.add(`${col},${row}`);
 };
 
-for (const [offsetCol, offsetRow] of [[2, 1], [28, 11]] as const) {
+for (const [offsetCol, offsetRow] of [[2, 1], [26, 11]] as const) {
   for (let row = 0; row < M_H; row += 1) {
     const shear = (M_H - 1 - row) * SHEAR;
     for (let col = 0; col < M_W; col += 1) {
@@ -65,7 +66,7 @@ lit.clear();
 for (const key of shifted) lit.add(key);
 
 const trails = new Set<string>();
-for (const row of [3, 7, 11, 15, 19, 23, 27, 31, 35, 39, 43]) {
+for (const row of [2, 6, 9, 13, 16, 20, 23, 27, 30, 34, 38, 42]) {
   const cols = [...lit]
     .map((key) => key.split(",").map(Number))
     .filter(([, r]) => r === row)
@@ -114,8 +115,8 @@ export const MM_RASTER: MmCell[] = [...lit]
     }
     // Grade by depth: boundary dark orange, majority mid-amber, cores yellow-white.
     const d = depth.get(key) ?? 1;
-    let light = d <= 1 ? 40 + h * 8 : d === 2 ? 55 + h * 8 : 68 + h * 8;
-    if (d >= 2 && h > 0.92) light = 86;
+    let light = d <= 1 ? 38 + h * 7 : d === 2 ? 54 + h * 7 : 66 + h * 6;
+    if (d >= 2 && h > 0.94) light = 86;
     return { col, row, light: Math.round(light) };
   })
   .sort((a, b) => a.row - b.row || a.col - b.col);
