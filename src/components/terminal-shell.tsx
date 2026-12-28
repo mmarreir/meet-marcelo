@@ -8,16 +8,17 @@ import {
   useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import gsap from "gsap";
 import { AskPanel } from "@/components/ask-panel";
 import { Bootloader } from "@/components/bootloader";
 import { EasterEggTerminal } from "@/components/easter-egg-terminal";
-import { MmHero } from "@/components/mm-hero";
+import { PanelEntrance } from "@/components/panel-entrance";
+import { PhosphorBackground } from "@/components/phosphor-background";
 import { CertsTab } from "@/components/tabs/certs-tab";
 import { EducationTab } from "@/components/tabs/education-tab";
 import { ExperienceTab } from "@/components/tabs/experience-tab";
 import { ProjectsTab } from "@/components/tabs/projects-tab";
 import { SummaryTab } from "@/components/tabs/summary-tab";
+import { animatePanelIn, animatePanelOut, animateTabIndicator } from "@/lib/animate";
 
 const TABS = [
   { id: "summary", label: "SUMMARY" },
@@ -67,20 +68,32 @@ export function TerminalShell() {
   const activeTab = selectedTab ?? hashTab;
   const panelRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Array<HTMLAnchorElement | null>>([]);
+  const indicatorRef = useRef<HTMLSpanElement>(null);
   const activeTabRef = useRef<TabId>("summary");
-  const animatedTabRef = useRef<TabId>("summary");
+  const initialPanelInRef = useRef(false);
 
   const selectTab = useCallback((id: TabId, options?: { focus?: boolean; push?: boolean }) => {
     const previous = activeTabRef.current;
+    if (previous === id) {
+      if (options?.focus) {
+        const index = TABS.findIndex((tab) => tab.id === id);
+        tabRefs.current[index]?.focus();
+      }
+      return;
+    }
     activeTabRef.current = id;
-    if (previous !== id && options?.push !== false) {
+    if (options?.push !== false) {
       window.history.pushState(null, "", `#${id}`);
     }
-    setSelectedTab(id);
     if (options?.focus) {
       const index = TABS.findIndex((tab) => tab.id === id);
       tabRefs.current[index]?.focus();
     }
+    if (!panelRef.current) {
+      setSelectedTab(id);
+      return;
+    }
+    animatePanelOut(panelRef.current, () => { setSelectedTab(id); requestAnimationFrame(() => panelRef.current && animatePanelIn(panelRef.current)); });
   }, []);
 
   useEffect(() => {
@@ -88,19 +101,21 @@ export function TerminalShell() {
   }, [activeTab]);
 
   useEffect(() => {
-    if (animatedTabRef.current === activeTab) return;
-    animatedTabRef.current = activeTab;
-    const panel = panelRef.current;
-    if (!panel) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      gsap.set(panel, { clearProps: "all" });
-      return;
-    }
-    gsap.fromTo(
-      panel,
-      { opacity: 0, y: 8 },
-      { opacity: 1, y: 0, duration: 0.24, ease: "power2.out", overwrite: true },
-    );
+    if (initialPanelInRef.current) return;
+    initialPanelInRef.current = true;
+    if (panelRef.current) animatePanelIn(panelRef.current);
+  }, []);
+
+  useEffect(() => {
+    const moveIndicator = () => {
+      const indicator = indicatorRef.current;
+      const index = TABS.findIndex((tab) => tab.id === activeTab);
+      const target = tabRefs.current[index];
+      if (indicator && target) animateTabIndicator(indicator, target);
+    };
+    moveIndicator();
+    window.addEventListener("resize", moveIndicator);
+    return () => window.removeEventListener("resize", moveIndicator);
   }, [activeTab]);
 
   useEffect(() => {
@@ -165,8 +180,7 @@ export function TerminalShell() {
 
   useEffect(() => {
     const onHashChange = () => {
-      activeTabRef.current = getHashTab();
-      setSelectedTab(null);
+      selectTab(getHashTab(), { push: false });
     };
     window.addEventListener("popstate", onHashChange);
     window.addEventListener("hashchange", onHashChange);
@@ -174,7 +188,7 @@ export function TerminalShell() {
       window.removeEventListener("popstate", onHashChange);
       window.removeEventListener("hashchange", onHashChange);
     };
-  }, []);
+  }, [selectTab]);
 
   const onTabListKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const index = tabRefs.current.findIndex((tab) => tab === event.target);
@@ -221,8 +235,9 @@ export function TerminalShell() {
         className="bezel relative flex h-[100dvh] flex-col overflow-hidden"
         inert={mounted && !booted}
       >
-        <MmHero active={booted && activeTab === "summary"} />
+        <PhosphorBackground active={booted && activeTab === "summary"} />
         <div aria-hidden="true" className="vignette" />
+        <div aria-hidden="true" className="crt-flicker" />
 
         <a
           href="#panel"
@@ -271,7 +286,7 @@ export function TerminalShell() {
                   event.preventDefault();
                   selectTab(tab.id);
                 }}
-                className={`flex min-h-11 shrink-0 items-center border-r border-border px-4 py-3 text-xs tracking-wider transition-colors ${
+                className={`pressable flex min-h-11 shrink-0 items-center border-r border-border px-4 py-3 text-xs tracking-wider transition-colors ${
                   isActive
                     ? "bg-accent text-accent-foreground"
                     : "text-muted-foreground hover:text-accent"
@@ -281,6 +296,11 @@ export function TerminalShell() {
               </a>
             );
           })}
+          <span
+            ref={indicatorRef}
+            aria-hidden="true"
+            className="absolute bottom-0 left-0 h-[2px] bg-accent"
+          />
         </div>
 
         <main className="relative z-10 min-h-0 flex-1 overflow-hidden">
@@ -295,7 +315,7 @@ export function TerminalShell() {
               ref={panelRef}
               className={`panel mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8 ${activeTab === "summary" ? "bg-[hsl(var(--card)/0.18)]" : ""}`}
             >
-              {activeContent}
+              <PanelEntrance key={activeTab}>{activeContent}</PanelEntrance>
             </div>
           </div>
         </main>
@@ -312,10 +332,10 @@ export function TerminalShell() {
                 aria-label={`Go to ${tab.label.charAt(0) + tab.label.slice(1).toLowerCase()}`}
                 aria-current={tab.id === activeTab ? "true" : undefined}
                 onClick={() => selectTab(tab.id)}
-                className={`inline-flex h-6 min-w-6 items-center justify-center border px-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                className={`pressable inline-flex h-6 min-w-6 items-center justify-center border px-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                   tab.id === activeTab
                     ? "border-accent bg-accent text-accent-foreground"
-                    : "border-border text-muted-foreground hover:border-accent/70 hover:text-accent"
+                    : "hoverable border-border text-muted-foreground hover:border-accent/70 hover:text-accent"
                 }`}
               >
                 {index + 1}
@@ -329,10 +349,10 @@ export function TerminalShell() {
               setAskOpen(false);
               setShellOpen((current) => !current);
             }}
-            className={`inline-flex h-6 items-center border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+            className={`pressable inline-flex h-6 items-center border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
               shellOpen
                 ? "border-accent bg-accent text-accent-foreground"
-                : "border-border text-muted-foreground hover:border-accent/70 hover:text-accent"
+                : "hoverable border-border text-muted-foreground hover:border-accent/70 hover:text-accent"
             }`}
           >
             SHELL
@@ -344,10 +364,10 @@ export function TerminalShell() {
               setShellOpen(false);
               setAskOpen((current) => !current);
             }}
-            className={`inline-flex h-6 items-center border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+            className={`pressable inline-flex h-6 items-center border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
               askOpen
                 ? "border-accent bg-accent text-accent-foreground"
-                : "border-border text-muted-foreground hover:border-accent/70 hover:text-accent"
+                : "hoverable border-border text-muted-foreground hover:border-accent/70 hover:text-accent"
             }`}
           >
             ASK
