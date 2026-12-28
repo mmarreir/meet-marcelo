@@ -116,14 +116,13 @@ proper UI/UX, and animation (including parallax) that feels designed, not genera
 - Favicons: black background (drop blue gradient), centered amber MM, keep existing sizes
   and `layout.tsx` metadata.
 
-## Still open (user decisions, asked after builder check)
+## User decisions (asked after builder check, 2026-12-28)
 
-- Reference fidelity: approve a builder-invented 5×7 dot pattern vs. supplying the exact
-  bitmap/grid from the attached image.
-- Header lockup: MM alone, MM + name, or MM inside the "Engineering CV" pill; whether it
-  links to top.
-- Skeuomorphic chrome extent: beveled panels only, or terminal window chrome (title bar)
-  around the hero/all sections and keyboard-key CTAs.
-- Boot/glitch tolerance: subtle once-on-load only, or noticeable glitch / repeat on hover.
-- Approval criteria: desktop-first vs. mobile-first, and sign-off via live preview /
-  screenshots vs. code review.
+- Reference fidelity: the user will supply the exact attached image; the dot-matrix grid,
+  spacing, and glow must be derived from it, not invented. Until it is in the repo, the
+  logo task is blocked; other work proceeds.
+- Header lockup: MM + "Marcelo Marreiros", linking to top.
+- Skeuomorphic chrome: beveled panels only — no window frames, no keyboard-key CTAs.
+- Boot/glitch: subtle, once on load only.
+- Approval criteria: desktop-first (mobile must still work), sign-off via live preview +
+  screenshots, not code review alone.
