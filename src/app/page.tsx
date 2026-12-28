@@ -203,14 +203,20 @@ const otherCertifications = certifications.filter((cert) => cert.category === "o
 export default function Page() {
   return (
     <TerminalScene>
-    <main id="top" className="relative min-h-screen overflow-hidden bg-background text-foreground">
+    <a
+      href="#top"
+      className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-4 focus-visible:top-4 focus-visible:z-50 focus-visible:rounded-lg focus-visible:bg-accent focus-visible:px-4 focus-visible:py-3 focus-visible:text-sm focus-visible:font-semibold focus-visible:text-accent-foreground"
+    >
+      Skip to content
+    </a>
+    <main id="top" tabIndex={-1} className="relative min-h-screen overflow-hidden bg-background text-foreground">
       <div aria-hidden className="dot-grid" data-parallax data-parallax-speed="0.25" />
       <div aria-hidden className="scanlines" />
       <div aria-hidden data-pointer-glow className="pointer-events-none absolute inset-0" />
 
       <div className="relative mx-auto w-full max-w-6xl px-6 pb-16 pt-12 sm:px-8 lg:px-10">
-        <header className="mb-10 flex items-center justify-between">
-          <a href="#top" aria-label="Marcelo Marreiros — back to top" className="inline-flex items-center gap-2">
+        <header className="mb-10 flex items-center justify-between gap-3">
+          <a href="#top" aria-label="Marcelo Marreiros — back to top" className="inline-flex min-h-11 shrink-0 items-center gap-2">
             <DotMatrixMM className="h-8 w-auto" />
             <span className="hidden sm:inline">Marcelo Marreiros</span>
           </a>
@@ -218,7 +224,7 @@ export default function Page() {
             href="https://www.linkedin.com/in/marcelo-marreiros/"
             target="_blank"
             rel="noreferrer"
-            className="mono inline-flex items-center gap-2 rounded-full border border-border bg-card/80 px-3 py-1 text-xs transition-colors hover:border-accent/70"
+            className="mono inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-border bg-card/80 px-3 py-2 text-xs transition-colors hover:border-accent/70"
           >
             LinkedIn
             <ArrowUpRight className="h-3.5 w-3.5" />
@@ -256,7 +262,7 @@ export default function Page() {
                 href="https://www.linkedin.com/in/marcelo-marreiros/"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-accent-foreground transition-opacity hover:opacity-90"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-accent-foreground transition-opacity hover:opacity-90"
               >
                 Contact on LinkedIn
                 <ArrowUpRight className="h-4 w-4" />
@@ -265,7 +271,7 @@ export default function Page() {
                 href="https://github.com/MarcelodeFreitas"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg border border-border bg-muted/80 px-5 py-3 text-sm font-semibold transition-colors hover:border-accent/70"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-muted/80 px-5 py-3 text-sm font-semibold transition-colors hover:border-accent/70"
               >
                 GitHub
                 <ArrowUpRight className="h-4 w-4" />
@@ -273,7 +279,7 @@ export default function Page() {
               <a
                 href="/cv/marcelo-marreiros-cv-2026.pdf"
                 download
-                className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-5 py-3 text-sm font-semibold transition-colors hover:border-accent/70"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-5 py-3 text-sm font-semibold transition-colors hover:border-accent/70"
               >
                 <span className="relative z-10 inline-flex items-center gap-2">
                   Download CV (PDF)
@@ -357,8 +363,8 @@ export default function Page() {
                     open={index === 0}
                     className="panel group relative mb-4 rounded-lg"
                   >
-                    <summary className="list-none cursor-pointer p-4">
-                      <span className="absolute -left-[1.65rem] top-6 h-3 w-3 rounded-full border border-accent/70 bg-accent transition-transform duration-300 group-hover:scale-125" />
+                    <summary className="min-h-11 cursor-pointer list-none p-4">
+                      <span className="absolute -left-[1.65rem] top-6 h-3 w-3 rounded-full border border-accent/70 bg-accent transition-transform duration-200 group-hover:scale-125" />
                       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                         <p className="text-base font-semibold">{item.role}</p>
                         <p className="mono text-xs text-muted-foreground">{item.period}</p>
@@ -367,7 +373,7 @@ export default function Page() {
                         <p className="text-sm text-muted-foreground">{item.company}</p>
                         <span className="mono inline-flex items-center gap-1 text-[11px] text-accent">
                           Expand
-                          <ChevronDown className="h-3.5 w-3.5 transition-transform duration-300 group-open:rotate-180" />
+                          <ChevronDown className="h-3.5 w-3.5 group-open:rotate-180" />
                         </span>
                       </div>
                     </summary>
@@ -418,7 +424,7 @@ export default function Page() {
               href="https://www.uminho.pt/EN"
               target="_blank"
               rel="noreferrer"
-              className="group relative overflow-hidden rounded-2xl border border-border bg-background/60 p-2 transition-colors hover:border-accent/70"
+              className="group relative min-h-11 overflow-hidden rounded-2xl border border-border bg-background/60 p-2 transition-colors hover:border-accent/70"
             >
               <span
                 aria-hidden
@@ -440,7 +446,7 @@ export default function Page() {
                 href="https://www.uminho.pt/EN"
                 target="_blank"
                 rel="noreferrer"
-                className="mono mt-2 inline-flex items-center gap-1 text-xs text-accent transition-colors hover:text-foreground"
+                className="mono mt-2 inline-flex min-h-11 items-center gap-1 px-1 py-2 text-xs text-accent transition-colors hover:text-foreground"
               >
                 University of Minho Website
                 <ArrowUpRight className="h-3.5 w-3.5" />
@@ -449,12 +455,12 @@ export default function Page() {
           </div>
           <div className="video-stable mt-6 rounded-xl border border-border bg-background/40 p-3">
             <details className="group">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg border border-border bg-muted/70 px-4 py-3 text-sm font-semibold transition-colors hover:border-accent/70">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg border border-border bg-muted/70 px-4 py-3 text-sm font-semibold transition-colors hover:border-accent/70">
                 <span className="inline-flex items-center gap-2">
                   Preview Master&apos;s Presentation
                   <ArrowUpRight className="h-4 w-4" />
                 </span>
-                <ChevronDown className="h-4 w-4 transition-transform duration-300 group-open:rotate-180" />
+                <ChevronDown className="h-4 w-4 group-open:rotate-180" />
               </summary>
               <div className="mt-3 overflow-hidden rounded-lg border border-border bg-black">
                 <div className="hidden aspect-video w-full md:block">
@@ -479,7 +485,7 @@ export default function Page() {
                 href="/education/masters-presentation-marcelo-marreiros.pdf"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg border border-border bg-muted/80 px-4 py-2 text-sm font-semibold transition-colors hover:border-accent/70"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-muted/80 px-4 py-3 text-sm font-semibold transition-colors hover:border-accent/70"
               >
                 Open Presentation (PDF)
                 <ArrowUpRight className="h-4 w-4" />
@@ -488,7 +494,7 @@ export default function Page() {
                 href="/education/masters-thesis-marcelo-marreiros.pdf"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-5 py-3 text-sm font-semibold transition-colors hover:border-accent/70"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-5 py-3 text-sm font-semibold transition-colors hover:border-accent/70"
               >
                 Open Thesis (PDF)
                 <ArrowUpRight className="h-4 w-4" />
@@ -497,7 +503,7 @@ export default function Page() {
                 href="https://github.com/MarcelodeFreitas/fmdeploy"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-accent-foreground transition-opacity hover:opacity-90"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-accent-foreground transition-opacity hover:opacity-90"
               >
                 Open Thesis Repo
                 <ArrowUpRight className="h-4 w-4" />
@@ -518,11 +524,11 @@ export default function Page() {
             </p>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{publication.summary}</p>
             <div className="mt-3 flex flex-wrap gap-3 text-xs">
-              <a href={publication.link} target="_blank" rel="noreferrer" className="mono inline-flex items-center gap-1 text-accent transition-colors hover:text-foreground">
+              <a href={publication.link} target="_blank" rel="noreferrer" className="mono inline-flex items-center gap-1 px-1 py-2 text-accent transition-colors hover:text-foreground">
                 View Publication
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </a>
-              <a href={publication.orcid} target="_blank" rel="noreferrer" className="mono inline-flex items-center gap-1 text-accent transition-colors hover:text-foreground">
+              <a href={publication.orcid} target="_blank" rel="noreferrer" className="mono inline-flex items-center gap-1 px-1 py-2 text-accent transition-colors hover:text-foreground">
                 ORCID Profile
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </a>
@@ -557,9 +563,9 @@ export default function Page() {
                 ))}
               </div>
               <details className="group mt-4 rounded-lg border border-border bg-card/70">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold transition-colors hover:text-accent">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold transition-colors hover:text-accent">
                   <span>Show credentials</span>
-                  <ChevronDown className="h-4 w-4 transition-transform duration-300 group-open:rotate-180" />
+                  <ChevronDown className="h-4 w-4 group-open:rotate-180" />
                 </summary>
                 <div className="border-t border-border">
                   {featuredCertifications.map((cert) => (
@@ -568,7 +574,7 @@ export default function Page() {
                         <p className="text-sm font-semibold">{cert.title}</p>
                         <p className="mono mt-1 text-xs text-muted-foreground">Credential ID: {cert.credentialId}</p>
                       </div>
-                      <a href={cert.link} target="_blank" rel="noreferrer" className="mono inline-flex items-center gap-1 text-xs text-accent transition-colors hover:text-foreground">
+                      <a href={cert.link} target="_blank" rel="noreferrer" className="mono inline-flex items-center gap-1 px-1 py-2 text-xs text-accent transition-colors hover:text-foreground">
                         View Credential
                         <ArrowUpRight className="h-3.5 w-3.5" />
                       </a>
@@ -579,12 +585,12 @@ export default function Page() {
             </article>
 
             <details className="group rounded-xl border border-border bg-background/40">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 transition-colors hover:text-accent">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 transition-colors hover:text-accent">
                 <div>
                   <h3 className="text-base font-semibold">Other Certifications</h3>
                   <p className="mt-1 text-sm text-muted-foreground">{otherCertifications.length} older certificates from Udemy and Udemy Business.</p>
                 </div>
-                <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-300 group-open:rotate-180" />
+                <ChevronDown className="h-4 w-4 shrink-0 group-open:rotate-180" />
               </summary>
               <div className="border-t border-border">
                 {otherCertifications.map((cert) => (
@@ -595,7 +601,7 @@ export default function Page() {
                         {cert.issuer} · {cert.issued}
                       </p>
                     </div>
-                    <a href={cert.link} target="_blank" rel="noreferrer" className="mono inline-flex items-center gap-1 text-xs text-accent transition-colors hover:text-foreground">
+                    <a href={cert.link} target="_blank" rel="noreferrer" className="mono inline-flex items-center gap-1 px-1 py-2 text-xs text-accent transition-colors hover:text-foreground">
                       View Credential
                       <ArrowUpRight className="h-3.5 w-3.5" />
                     </a>
@@ -623,12 +629,12 @@ export default function Page() {
             The announcement has reached 30M+ views.
           </p>
           <details className="group mt-4 rounded-xl border border-border bg-background/40 p-3 video-stable">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg border border-border bg-muted/70 px-4 py-3 text-sm font-semibold transition-colors hover:border-accent/70">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg border border-border bg-muted/70 px-4 py-3 text-sm font-semibold transition-colors hover:border-accent/70">
               <span className="inline-flex items-center gap-2">
                 Watch video proof
                 <ArrowUpRight className="h-4 w-4" />
               </span>
-              <ChevronDown className="h-4 w-4 transition-transform duration-300 group-open:rotate-180" />
+              <ChevronDown className="h-4 w-4 group-open:rotate-180" />
             </summary>
             <div className="mt-3 overflow-hidden rounded-lg border border-border bg-black">
               <div className="aspect-video w-full">
@@ -655,26 +661,26 @@ export default function Page() {
                 href="https://github.com/MarcelodeFreitas/meet-marcelo"
                 target="_blank"
                 rel="noreferrer"
-                className="mono inline-flex items-center gap-1 transition-colors hover:text-foreground"
+                className="mono inline-flex items-center gap-1 px-1 py-2 transition-colors hover:text-foreground"
               >
                 meet-marcelo repo
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </a>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2">
-              <a href="https://nextjs.org/" target="_blank" rel="noreferrer" className="mono transition-colors hover:text-foreground">
+              <a href="https://nextjs.org/" target="_blank" rel="noreferrer" className="mono inline-flex items-center px-1 py-2 transition-colors hover:text-foreground">
                 Next.js 16
               </a>
               <span>·</span>
-              <a href="https://react.dev/" target="_blank" rel="noreferrer" className="mono transition-colors hover:text-foreground">
+              <a href="https://react.dev/" target="_blank" rel="noreferrer" className="mono inline-flex items-center px-1 py-2 transition-colors hover:text-foreground">
                 React 19
               </a>
               <span>·</span>
-              <a href="https://www.typescriptlang.org/" target="_blank" rel="noreferrer" className="mono transition-colors hover:text-foreground">
+              <a href="https://www.typescriptlang.org/" target="_blank" rel="noreferrer" className="mono inline-flex items-center px-1 py-2 transition-colors hover:text-foreground">
                 TypeScript
               </a>
               <span>·</span>
-              <a href="https://tailwindcss.com/" target="_blank" rel="noreferrer" className="mono transition-colors hover:text-foreground">
+              <a href="https://tailwindcss.com/" target="_blank" rel="noreferrer" className="mono inline-flex items-center px-1 py-2 transition-colors hover:text-foreground">
                 Tailwind CSS
               </a>
             </div>

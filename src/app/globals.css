@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    color-scheme: dark;
     --background: 30 30% 5%;
     --foreground: 38 40% 96%;
     --card: 30 24% 9%;
@@ -27,6 +28,23 @@
 
 * {
   border-color: hsl(var(--border));
+}
+
+:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+/* Skip-link target is only focused programmatically (tabIndex -1), not tabbed to. */
+main:focus {
+  outline: none;
+}
+
+a,
+button,
+summary {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: hsl(38 100% 62% / 0.25);
 }
 
 body {
@@ -103,7 +121,7 @@ body {
 }
 
 .skill-chip-progress {
-  animation: skillBorderFill var(--hold-ms, 1400ms) linear forwards;
+  animation: skillBorderFill var(--hold-ms, 260ms) linear forwards;
 }
 
 @keyframes skillBorderFill {
@@ -116,7 +134,7 @@ body {
 }
 
 .animate-edu-border-fill {
-  animation: eduBorderFill 950ms ease-out forwards;
+  animation: eduBorderFill 260ms ease-out forwards;
 }
 
 @keyframes eduBorderFill {
@@ -138,6 +156,16 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+
   .mm-dot,
   .dot-grid,
   .scanlines {

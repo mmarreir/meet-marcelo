@@ -70,12 +70,12 @@ export function TerminalScene({ children }: { children: ReactNode }) {
         });
       };
       const xTo = gsap.quickTo(position, "x", {
-        duration: 0.4,
+        duration: 0.3,
         ease: "power2.out",
         onUpdate: applyPosition,
       });
       const yTo = gsap.quickTo(position, "y", {
-        duration: 0.4,
+        duration: 0.3,
         ease: "power2.out",
         onUpdate: applyPosition,
       });
