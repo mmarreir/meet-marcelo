@@ -373,11 +373,12 @@ export function matchQa(query: string): QaEntry | null {
     let score = 0;
     const keywordTokens = new Set<string>();
     for (const keyword of entry.keywords) {
-      if (normalizedQuery.includes(normalizePhrase(keyword))) {
+      const phrase = normalizePhrase(keyword);
+      if (new RegExp(`\\b${phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(normalizedQuery)) {
         score += 4;
       }
       for (const token of tokenize(keyword)) {
-        keywordTokens.add(token);
+        if (token.length >= 3) keywordTokens.add(token);
       }
     }
     for (const token of keywordTokens) {
@@ -392,5 +393,8 @@ export function matchQa(query: string): QaEntry | null {
     }
   }
 
-  return bestScore < 1 ? null : best;
+  // Require a phrase match (4) or two token hits (2): a single token like
+  // "work" is too weak to answer from, and should go to generation with
+  // context instead of producing a wrong retrieval answer.
+  return bestScore < 2 ? null : best;
 }

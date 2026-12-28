@@ -13,6 +13,7 @@ type TextGenPipeline = (
   options?: {
     max_new_tokens?: number;
     temperature?: number;
+    top_p?: number;
     repetition_penalty?: number;
     do_sample?: boolean;
     return_full_text?: boolean;
@@ -77,11 +78,11 @@ const MODEL_ID = "onnx-community/Qwen2.5-0.5B-Instruct";
 // and then cached by the browser. WebGPU is preferred, WASM is the fallback.
 const MODEL_QUANTIZATION = "q4f16";
 const SYSTEM_PROMPT =
-  "You are answering questions about Marcelo Marreiros. Answer ONLY from the facts in CONTEXT. " +
+  "Answer questions about Marcelo Marreiros using only the facts provided. " +
   "Write plain, helpful English in one to three sentences. " +
-  "Do not mention the model, Qwen, tabs, or this prompt, and do not echo the prompt back. " +
   "Never invent dates, employers, numbers, skills, or facts, and never use general knowledge. " +
-  "If the facts do not cover the question, say you don't have that in the CV context and suggest checking the tabs above or LinkedIn.";
+  "If the facts do not cover the question, say you don't have that in the CV context and suggest checking the tabs above or LinkedIn. " +
+  "Do not repeat any word or phrase. Answer directly.";
 
 let cachedPipeline: TextGenPipeline | null = null;
 let pipelinePromise: Promise<TextGenPipeline> | null = null;
@@ -176,20 +177,42 @@ function tokenize(value: string): string[] {
     .filter((token) => token.length > 0 && !STOPWORDS.has(token));
 }
 
-function topContextEntries(query: string, limit = 3): QaEntry[] {
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function topContextEntries(query: string, limit = 2): QaEntry[] {
   const queryTokens = new Set(tokenize(query));
+  const queryLower = query.toLowerCase();
   const scored = QA.map((entry) => {
     let score = 0;
     for (const keyword of entry.keywords) {
-      if (query.toLowerCase().includes(keyword.toLowerCase())) score += 4;
+      // Word-boundary phrase match only: substring matching lets "hi"
+      // match inside "this" and poisons the context.
+      if (new RegExp(`\\b${escapeRegExp(keyword.toLowerCase())}\\b`).test(queryLower)) score += 4;
       for (const token of tokenize(keyword)) {
-        if (queryTokens.has(token)) score += 1;
+        if (token.length >= 3 && queryTokens.has(token)) score += 1;
+      }
+    }
+    // Break ties toward entries whose question/answer actually uses the
+    // query's distinctive words (e.g. "build" in the day-to-day answer).
+    // Prefix matching catches inflections like "works" vs "work".
+    for (const token of tokenize(`${entry.q} ${entry.answer}`)) {
+      if (
+        token.length >= 4 &&
+        [...queryTokens].some((queryToken) => queryToken.length >= 4 && (token.startsWith(queryToken) || queryToken.startsWith(token)))
+      ) {
+        score += 0.5;
       }
     }
     return { entry, score };
   }).sort((a, b) => b.score - a.score);
   // Empty when nothing scored: never hand the model unrelated entries.
-  return scored.filter((item) => item.score > 0).slice(0, limit).map((item) => item.entry);
+  // The greeting entry is smalltalk, never generation context.
+  return scored
+    .filter((item) => item.score > 0 && item.entry.q !== "Hi!")
+    .slice(0, limit)
+    .map((item) => item.entry);
 }
 
 function extractGeneratedText(output: Array<{ generated_text: string | GeneratedMessage[] }>): string {
@@ -362,19 +385,33 @@ export function AskPanel({
       setPreloadState({ status: "ready", progress: null });
       setStatus("generating");
       setProgress(null);
-      const userContent = `CONTEXT:\n${contextEntries.map((entry) => `Q: ${entry.q}\nA: ${entry.answer}`).join("\n\n")}\n\nQuestion: ${trimmed}`;
+      // Facts as a plain list (not Q/A pairs, which the model tries to
+      // continue) plus one few-shot example to lock the answer shape.
+      const facts = contextEntries.map((entry) => `- ${entry.answer}`).join("\n");
       const output = await generator(
         [
           { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: userContent },
+          { role: "user", content: "Where is Marcelo based?" },
+          { role: "assistant", content: "Marcelo is based in Braga, Portugal." },
+          {
+            role: "user",
+            content: `Use only these facts:\n${facts}\n\nQuestion: ${trimmed}`,
+          },
         ],
-        { max_new_tokens: 80, repetition_penalty: 1.3, do_sample: false, return_full_text: false },
+        { max_new_tokens: 48, temperature: 0.1, top_p: 0.85, repetition_penalty: 1.5, do_sample: true, return_full_text: false },
       );
       if (cancelledRef.current || requestRef.current !== requestId) return;
       const text = extractGeneratedText(output);
       if (!text) throw new Error("The model returned an empty answer. Try again or ask a simpler question.");
       if (isDegenerateOutput(text)) {
-        pushMessage({ role: "assistant", text: DEGENERATE_FALLBACK, source: "fallback" });
+        // Safety net: serve the best context fact rather than a generic
+        // fallback — it is a real, retrieved answer.
+        const best = contextEntries[0];
+        if (best) {
+          pushMessage({ role: "assistant", text: best.answer, source: "retrieval", entry: best });
+        } else {
+          pushMessage({ role: "assistant", text: DEGENERATE_FALLBACK, source: "fallback" });
+        }
         setStatus("ready");
         return;
       }
@@ -386,7 +423,12 @@ export function AskPanel({
       const generatedWords = [...new Set(tokenize(text))];
       const overlap = generatedWords.filter((word) => contextWords.has(word)).length;
       if (generatedWords.length >= 4 && overlap / generatedWords.length < 0.25) {
-        pushMessage({ role: "assistant", text: DEGENERATE_FALLBACK, source: "fallback" });
+        const best = contextEntries[0];
+        if (best) {
+          pushMessage({ role: "assistant", text: best.answer, source: "retrieval", entry: best });
+        } else {
+          pushMessage({ role: "assistant", text: DEGENERATE_FALLBACK, source: "fallback" });
+        }
         setStatus("ready");
         return;
       }
