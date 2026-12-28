@@ -268,7 +268,7 @@ export default function Page() {
                 <ArrowUpRight className="h-4 w-4" />
               </a>
               <a
-                href="https://github.com/MarcelodeFreitas"
+                href="https://github.com/mmarreir"
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-muted/80 px-5 py-3 text-sm font-semibold transition-colors hover:border-accent/70"
@@ -292,7 +292,7 @@ export default function Page() {
           <div className="flex items-center justify-center lg:justify-end">
             <div data-parallax data-parallax-speed="0.15" className="panel relative rounded-2xl p-2">
               <Image
-                src="https://github.com/MarcelodeFreitas.png"
+                src="https://github.com/mmarreir.png"
                 alt="Marcelo Marreiros"
                 width={304}
                 height={304}
@@ -500,7 +500,7 @@ export default function Page() {
                 <ArrowUpRight className="h-4 w-4" />
               </a>
               <a
-                href="https://github.com/MarcelodeFreitas/fmdeploy"
+                href="https://github.com/mmarreir/fmdeploy"
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-accent-foreground transition-opacity hover:opacity-90"
@@ -658,7 +658,7 @@ export default function Page() {
               <span className="mono">Marcelo Marreiros</span>
               <span>•</span>
               <a
-                href="https://github.com/MarcelodeFreitas/meet-marcelo"
+                href="https://github.com/mmarreir/meet-marcelo"
                 target="_blank"
                 rel="noreferrer"
                 className="mono inline-flex items-center gap-1 px-1 py-2 transition-colors hover:text-foreground"
