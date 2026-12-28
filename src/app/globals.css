@@ -23,6 +23,7 @@
     --input: 38 24% 20%;
     --ring: 38 100% 62%;
     --radius: 0;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   }
 }
 
@@ -138,6 +139,43 @@ body {
   animation: mm-boot 120ms ease-out both;
 }
 
+.boot-segment-fill {
+  transition: width 90ms var(--ease-out);
+}
+
+.mm-glitch-slice {
+  clip-path: inset(38% 0 44% 0);
+  opacity: 0;
+  animation: mm-glitch-slice 260ms var(--ease-out) 1242ms both;
+}
+
+@keyframes mm-glitch-slice {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  15% {
+    opacity: 1;
+    transform: translateX(-3px);
+  }
+  35% {
+    opacity: 1;
+    transform: translateX(3px);
+  }
+  55% {
+    opacity: 1;
+    transform: translateX(-2px);
+  }
+  75% {
+    opacity: 1;
+    transform: translateX(2px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+}
+
 .skill-chip-progress {
   animation: skillBorderFill var(--hold-ms, 260ms) linear forwards;
 }
@@ -194,6 +232,15 @@ body {
   .mm-dot,
   .mm-cell {
     opacity: 1 !important;
+  }
+
+  .boot-segment-fill {
+    transition: none !important;
+  }
+
+  .mm-glitch-slice {
+    animation: none !important;
+    opacity: 0 !important;
   }
 
   .skill-chip-progress {

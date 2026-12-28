@@ -3,9 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { MmLogo } from "@/components/mm-logo";
 
-const BOOT_LINES = ["INITIALIZING MARCELO_OS…", "LOADING AI_CLI_MODULES… [OK]"] as const;
+const BOOT_LINES = [
+  "$ mm --boot",
+  "loading skills: c++ bazel grpc protobuf … ok",
+  "mcp: disabled. no, really.",
+  "claude code: loaded — yes, i did the certs",
+  "ready.",
+] as const;
 const LINE_INTERVAL_MS = 160;
-const AUTO_DISMISS_MS = 4000;
 
 export function Bootloader({ onEnter }: { onEnter: () => void }) {
   const [linesShown, setLinesShown] = useState(0);
@@ -26,20 +31,14 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
   }, [showEnter]);
 
   useEffect(() => {
-    const timers: {
-      interval?: ReturnType<typeof setInterval>;
-      timeout?: ReturnType<typeof setTimeout>;
-      reduced?: ReturnType<typeof setTimeout>;
-    } = {};
+    let interval: ReturnType<typeof setInterval> | undefined;
+    let reduced: ReturnType<typeof setTimeout> | undefined;
 
     const enter = () => {
       if (enteredRef.current) return;
       enteredRef.current = true;
-      if (timers.interval !== undefined) {
-        clearInterval(timers.interval);
-      }
-      if (timers.timeout !== undefined) {
-        clearTimeout(timers.timeout);
+      if (interval !== undefined) {
+        clearInterval(interval);
       }
       window.removeEventListener("keydown", handleKeyDown);
       onEnterRef.current();
@@ -52,36 +51,32 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
     enterRef.current = enter;
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      timers.reduced = setTimeout(() => {
+      reduced = setTimeout(() => {
         setLinesShown(BOOT_LINES.length);
         setShowEnter(true);
       }, 0);
     } else {
       let count = 0;
-      timers.interval = setInterval(() => {
+      interval = setInterval(() => {
         count += 1;
         setLinesShown(count);
         if (count >= BOOT_LINES.length) {
-          if (timers.interval !== undefined) {
-            clearInterval(timers.interval);
+          if (interval !== undefined) {
+            clearInterval(interval);
           }
           setShowEnter(true);
         }
       }, LINE_INTERVAL_MS);
     }
 
-    timers.timeout = setTimeout(enter, AUTO_DISMISS_MS);
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      if (timers.interval !== undefined) {
-        clearInterval(timers.interval);
+      if (interval !== undefined) {
+        clearInterval(interval);
       }
-      if (timers.timeout !== undefined) {
-        clearTimeout(timers.timeout);
-      }
-      if (timers.reduced !== undefined) {
-        clearTimeout(timers.reduced);
+      if (reduced !== undefined) {
+        clearTimeout(reduced);
       }
       window.removeEventListener("keydown", handleKeyDown);
     };
@@ -112,17 +107,29 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
         }}
       />
       <div className="relative flex w-full max-w-xl flex-col items-center gap-6 border border-[hsl(38_100%_62%/0.3)] bg-[hsl(30_30%_4%/0.94)] px-6 py-10 shadow-[inset_0_0_60px_hsl(38_100%_62%/0.06),0_0_40px_hsl(30_30%_2%/0.8)] sm:px-10">
-        <MmLogo animated className="h-auto w-[min(78vw,460px)]" />
-        <div className="flex min-h-[3.5rem] w-full flex-col gap-1 text-left text-sm leading-6">
-          {BOOT_LINES.slice(0, linesShown).map((line, index) =>
-            index === BOOT_LINES.length - 1 ? (
-              <p key={line}>
-                {line.replace(" [OK]", "")} <span className="text-green-400">[OK]</span>
-              </p>
-            ) : (
-              <p key={line}>{line}</p>
-            ),
-          )}
+        <div className="relative">
+          <MmLogo animated className="h-auto w-[min(78vw,460px)]" />
+          <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0">
+            <MmLogo animated className="mm-glitch-slice h-auto w-[min(78vw,460px)]" />
+          </div>
+        </div>
+        <div className="flex min-h-[7.5rem] w-full flex-col gap-1 text-left text-sm leading-6">
+          {BOOT_LINES.slice(0, linesShown).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+        <div aria-hidden="true" className="flex w-full gap-2">
+          {BOOT_LINES.map((_, index) => (
+            <div
+              key={index}
+              className="h-2 flex-1 border border-[hsl(38_100%_62%/0.35)]"
+            >
+              <div
+                className="boot-segment-fill h-full bg-[hsl(38_100%_62%)]"
+                style={{ width: index < linesShown ? "100%" : "0%" }}
+              />
+            </div>
+          ))}
         </div>
         {showEnter ? (
           <button
@@ -130,7 +137,7 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
             type="button"
             aria-label="Enter portfolio"
             onClick={() => enterRef.current()}
-            className="min-h-[44px] border border-[hsl(38_100%_62%/0.6)] px-6 text-sm tracking-wide text-[hsl(38_100%_62%)] transition-colors hover:bg-[hsl(38_100%_62%/0.12)]"
+            className="min-h-[44px] border border-[hsl(38_100%_62%/0.6)] px-6 text-sm tracking-wide text-[hsl(38_100%_62%)] transition-[background-color,transform] duration-150 ease-out hover:bg-[hsl(38_100%_62%/0.12)] active:scale-[0.97]"
           >
             [ &gt; ENTER PORTFOLIO ]
           </button>
