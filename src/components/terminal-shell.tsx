@@ -158,15 +158,14 @@ export function TerminalShell() {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key !== "`") return;
       const target = event.target as HTMLElement | null;
-      if (
+      const isField =
         target &&
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
           target.tagName === "SELECT" ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
+          target.isContentEditable);
+      if (isField && !shellOpen) return;
+      event.preventDefault();
       if (shellOpen) {
         setShellOpen(false);
       } else {
