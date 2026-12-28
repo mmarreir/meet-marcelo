@@ -377,7 +377,7 @@ export function AskPanel({
         onClick={onRestore}
         aria-label={`Expand ASK panel${unread > 0 ? `, ${unread} new answer${unread > 1 ? "s" : ""}` : ""}`}
         aria-expanded={false}
-        className="fixed right-0 top-[176px] z-50 flex w-[104px] items-center justify-between border border-l-4 border-l-accent border-r-0 border-border bg-[hsl(var(--background)/0.98)] px-3 py-3 text-left text-xs font-semibold uppercase tracking-[0.2em] text-accent shadow-[inset_0_-2px_0_hsl(38_100%_62%),0_4px_16px_hsl(30_30%_2%/0.6)] transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        className="fixed bottom-16 left-[128px] z-50 flex items-center gap-2 border border-l-4 border-l-accent border-border bg-[hsl(var(--background)/0.98)] px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.2em] text-accent shadow-[inset_0_-2px_0_hsl(38_100%_62%),0_4px_16px_hsl(30_30%_2%/0.6)] transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         ASK
         {unread > 0 ? (
@@ -537,12 +537,12 @@ export function AskPanel({
     // Mobile: centered modal with a backdrop. Desktop (md+): a
     // pointer-events-none frame so the page stays usable, with the
     // panel docked right, between the header/tab bar and the footer.
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center sm:p-6 md:top-[88px] md:bottom-11 md:right-0 md:left-auto md:items-stretch md:justify-end md:bg-transparent md:p-0 md:pointer-events-none">
+    <div className="fixed inset-x-3 top-[96px] bottom-[52px] z-50 flex justify-center bg-black/70 sm:inset-x-6 md:inset-x-auto md:right-0 md:left-auto md:top-[96px] md:bottom-[52px] md:bg-transparent md:pointer-events-none">
       <div
         role="dialog"
         aria-modal={desktop ? undefined : true}
         aria-label="Ask about Marcelo"
-        className="panel pointer-events-auto flex h-[86dvh] w-full max-w-2xl flex-col bg-[hsl(var(--background)/0.98)] p-4 sm:p-6 md:h-full md:w-[420px] md:max-w-[440px]"
+        className="panel pointer-events-auto flex h-full w-full max-w-2xl flex-col bg-[hsl(var(--background)/0.98)] p-4 sm:p-6 md:w-[420px] md:max-w-[440px]"
       >
         <div className="mb-4 flex shrink-0 items-center justify-between gap-3">
           <div>
@@ -572,7 +572,7 @@ export function AskPanel({
           </div>
         </div>
 
-        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto pr-1">
+        <div ref={scrollRef} className="chat-scroll min-h-0 flex-1 overflow-y-auto pr-1">
           <p className="text-xs leading-relaxed text-muted-foreground">
             Retrieval answers are instant. Everything else is generated on your device — ask about Marcelo or anything else.
           </p>

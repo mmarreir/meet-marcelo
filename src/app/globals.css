@@ -127,6 +127,34 @@ body {
   animation: thinking-dot 1.2s ease-in-out infinite;
 }
 
+.chat-scroll,
+#panel {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(38 100% 62% / 0.35) transparent;
+}
+
+.chat-scroll::-webkit-scrollbar,
+#panel::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.chat-scroll::-webkit-scrollbar-track,
+#panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.chat-scroll::-webkit-scrollbar-thumb,
+#panel::-webkit-scrollbar-thumb {
+  background: hsl(38 100% 62% / 0.35);
+  border-radius: 0;
+}
+
+.chat-scroll::-webkit-scrollbar-thumb:hover,
+#panel::-webkit-scrollbar-thumb:hover {
+  background: hsl(38 100% 62% / 0.6);
+}
+
 @keyframes thinking-dot {
   0%,
   60%,
