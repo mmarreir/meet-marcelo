@@ -15,7 +15,7 @@ Status: Decisions approved by the user. Awaiting implementation plan.
    image + "Marcelo Marreiros". Icons: static `favicon.ico`, `icon.png`,
    `apple-icon.png`, delete generated `icon.tsx`/`apple-icon.tsx` and
    `metadata.icons`, add `src/app/manifest.ts` (192, 512, maskable 512) for
-   Android/Apple. **Blocked until `design-direction/mm-reference.jpeg` is in the repo.**
+   Android/Apple. **Blocked until `public/assets/mm-reference.jpeg` is in the repo.**
 3. **Remove the SKILLS tab.** Fold the skill chips (no presence bars) into SUMMARY.
    Tabs renumber to 1–5: SUMMARY, EXPERIENCE, EDUCATION, CERTS, PROJECTS.
    All `1`–`6` references (footer hint, keyboard handling) become `1`–`5`.
@@ -60,7 +60,7 @@ Status: Decisions approved by the user. Awaiting implementation plan.
 
 ## Blockers (user-supplied files)
 
-- `design-direction/mm-reference.jpeg` — blocks #2 (header/icons/hero mark).
+- `public/assets/mm-reference.jpeg` — blocks #2 (header/icons/hero mark).
 - `public/marcelo.jpg` — blocks #1 (hero photo). Until then, keep the current
   avatar image as a placeholder and flag it.
 
