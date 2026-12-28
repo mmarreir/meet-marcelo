@@ -152,6 +152,9 @@ function isDegenerateOutput(text: string): boolean {
 const DEGENERATE_FALLBACK =
   "That answer came out garbled, so I discarded it rather than guess. Try asking about experience, skills, projects, education, certs, or contact — or open one of the tabs at the top.";
 
+const NO_CONTEXT_FALLBACK =
+  "I don't have a good match for that in the CV context. Try asking about experience, skills, projects, education, certs, or contact — or open one of the tabs at the top.";
+
 const STOPWORDS = new Set([
   "a", "an", "the", "is", "are", "was", "were", "do", "does", "did", "you", "your",
   "i", "me", "my", "to", "of", "in", "on", "at", "for", "and", "or", "but",
@@ -335,6 +338,15 @@ export function AskPanel({
       return;
     }
 
+    // A 0.5B model with no facts to ground on only confabulates, so
+    // answer honestly from retrieval instead of generating.
+    const contextEntries = topContextEntries(trimmed);
+    if (contextEntries.length === 0) {
+      pushMessage({ role: "assistant", text: NO_CONTEXT_FALLBACK, source: "fallback" });
+      setStatus("ready");
+      return;
+    }
+
     setStatus("loading");
     try {
       const generator = await loadPipeline((next) => {
@@ -344,11 +356,7 @@ export function AskPanel({
       setPreloadState({ status: "ready", progress: null });
       setStatus("generating");
       setProgress(null);
-      const contextEntries = topContextEntries(trimmed);
-      const userContent =
-        contextEntries.length > 0
-          ? `CONTEXT:\n${contextEntries.map((entry) => `Q: ${entry.q}\nA: ${entry.answer}`).join("\n\n")}\n\nQuestion: ${trimmed}`
-          : `No matching facts were found in the Q&A context.\n\nQuestion: ${trimmed}`;
+      const userContent = `CONTEXT:\n${contextEntries.map((entry) => `Q: ${entry.q}\nA: ${entry.answer}`).join("\n\n")}\n\nQuestion: ${trimmed}`;
       const output = await generator(
         [
           { role: "system", content: SYSTEM_PROMPT },
@@ -360,6 +368,18 @@ export function AskPanel({
       const text = extractGeneratedText(output);
       if (!text) throw new Error("The model returned an empty answer. Try again or ask a simpler question.");
       if (isDegenerateOutput(text)) {
+        pushMessage({ role: "assistant", text: DEGENERATE_FALLBACK, source: "fallback" });
+        setStatus("ready");
+        return;
+      }
+      // Grounding guard: a real answer reuses the context's vocabulary.
+      // Ungrounded babble gets discarded instead of shown.
+      const contextWords = new Set(
+        contextEntries.flatMap((entry) => tokenize(`${entry.q} ${entry.answer} ${entry.keywords.join(" ")}`)),
+      );
+      const generatedWords = [...new Set(tokenize(text))];
+      const overlap = generatedWords.filter((word) => contextWords.has(word)).length;
+      if (generatedWords.length >= 4 && overlap / generatedWords.length < 0.25) {
         pushMessage({ role: "assistant", text: DEGENERATE_FALLBACK, source: "fallback" });
         setStatus("ready");
         return;
