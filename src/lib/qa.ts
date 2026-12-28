@@ -7,6 +7,13 @@ export type QaEntry = {
 
 export const QA: QaEntry[] = [
   {
+    q: "Hi!",
+    keywords: ["hi", "hello", "hey", "sup", "yo", "hiya", "greetings", "good morning", "good afternoon", "good evening"],
+    answer:
+      "Hi! I'm the portfolio assistant for Marcelo Marreiros. Ask about his experience, skills, projects, education, or certs — or open one of the tabs at the top.",
+    tab: "summary",
+  },
+  {
     q: "What is your current role?",
     keywords: ["current role", "now working", "current job", "alten", "asml", "software engineer", "position"],
     answer:
@@ -316,9 +323,36 @@ function normalizePhrase(value: string): string {
   return value.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
+const GREETING_TOKENS = new Set([
+  "hi",
+  "hello",
+  "hey",
+  "sup",
+  "yo",
+  "hiya",
+  "greetings",
+  "good",
+  "morning",
+  "afternoon",
+  "evening",
+  "there",
+  "marcelo",
+]);
+
 export function matchQa(query: string): QaEntry | null {
   const normalizedQuery = normalizePhrase(query);
   if (!normalizedQuery) return null;
+  // Greeting-only messages (hi / hello / sup / yo, optionally with "Marcelo"
+  // or "good morning") are smalltalk: answer from retrieval, never generate.
+  const rawTokens = normalizedQuery.split(/[^a-z0-9]+/).filter(Boolean);
+  if (
+    rawTokens.length > 0 &&
+    rawTokens.some((token) => ["hi", "hello", "hey", "sup", "yo", "hiya", "greetings"].includes(token)) &&
+    rawTokens.every((token) => GREETING_TOKENS.has(token))
+  ) {
+    const greeting = QA.find((entry) => entry.q === "Hi!");
+    if (greeting) return greeting;
+  }
   const queryTokens = new Set(tokenize(query));
   if (queryTokens.size === 0) return null;
 
@@ -326,6 +360,9 @@ export function matchQa(query: string): QaEntry | null {
   let bestScore = 0;
 
   for (const entry of QA) {
+    // Greetings are handled above; short keywords like "hi"/"yo" would
+    // otherwise substring-match inside ordinary words ("this", ...).
+    if (entry.q === "Hi!") continue;
     let score = 0;
     const keywordTokens = new Set<string>();
     for (const keyword of entry.keywords) {
