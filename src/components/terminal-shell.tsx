@@ -206,7 +206,7 @@ export function TerminalShell() {
         </a>
 
         <header className="relative z-10 flex min-h-11 items-center gap-3 border-b border-border bg-[hsl(var(--background)/0.85)] px-4 py-2 sm:px-6">
-          <MmLogo className="h-7 w-auto shrink-0" />
+          <MmLogo className="h-9 w-auto shrink-0" />
           <h1 className="mono text-xs tracking-[0.2em] text-accent sm:text-sm">MARCELO // SOFTWARE ENGINEER</h1>
         </header>
 
@@ -257,7 +257,7 @@ export function TerminalShell() {
           >
             <div
               ref={panelRef}
-              className={`panel mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8 ${activeTab === "summary" ? "bg-[hsl(var(--card)/0.18)]" : ""}`}
+              className={`panel mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8 ${activeTab === "summary" ? "bg-[hsl(var(--card)/0.10)]" : ""}`}
             >
               {activeContent}
             </div>

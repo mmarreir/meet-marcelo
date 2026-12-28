@@ -6,15 +6,15 @@ export type MmCell = { col: number; row: number; light: number };
 const M_W = 19;
 const M_H = 25;
 const HALF_WIDTH = 3.1;
-const SHEAR = 0.2;
+const SHEAR = 0.24;
 const GRID_W = 52;
 const GRID_H = 30;
 
 const SEGMENTS: ReadonlyArray<[[number, number], [number, number]]> = [
   [[1.5, 0], [1.5, 24]],
   [[17.5, 0], [17.5, 24]],
-  [[1.5, 0], [9.5, 13]],
-  [[17.5, 0], [9.5, 13]],
+  [[1.5, 0], [9.5, 14]],
+  [[17.5, 0], [9.5, 14]],
 ];
 
 function distToSegment(
@@ -76,13 +76,13 @@ for (const row of [2, 5, 8, 11, 14, 17, 20, 23, 26, 29]) {
   const leftRun = 3 + Math.floor(hash(row, 7) * 5);
   const rightRun = 3 + Math.floor(hash(row, 13) * 5);
   for (let c = min - leftRun; c < min; c += 1) {
-    if (hash(c, row) > 0.25) {
+    if (hash(c, row) > 0.65) {
       addCell(c, row);
       trails.add(`${c},${row}`);
     }
   }
   for (let c = max + 1; c <= max + rightRun; c += 1) {
-    if (hash(c, row) > 0.25) {
+    if (hash(c, row) > 0.65) {
       addCell(c, row);
       trails.add(`${c},${row}`);
     }
@@ -97,7 +97,7 @@ export const MM_RASTER: MmCell[] = [...lit]
     const [col, row] = key.split(",").map(Number);
     const h = hash(col, row);
     if (trails.has(key)) {
-      return { col, row, light: Math.round(36 + h * 14) };
+      return { col, row, light: Math.round(30 + h * 12) };
     }
     const neighbors = [
       [col - 1, row],
@@ -106,9 +106,9 @@ export const MM_RASTER: MmCell[] = [...lit]
       [col, row + 1],
     ];
     const interior = neighbors.every(([c, r]) => lit.has(`${c},${r}`));
-    // Cores yellow-white, edges dark orange.
-    let light = interior ? 72 + h * 12 : 42 + h * 10;
-    if (interior && h > 0.85) light = 88;
+    // Majority mid-amber, dark orange edges, sparse yellow-white hot pixels.
+    let light = interior ? 62 + h * 8 : 42 + h * 10;
+    if (interior && h > 0.92) light = 86;
     return { col, row, light: Math.round(light) };
   })
   .sort((a, b) => a.row - b.row || a.col - b.col);

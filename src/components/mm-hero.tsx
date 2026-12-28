@@ -29,8 +29,9 @@ export function MmHero({ active }: { active: boolean }) {
       ref={wrapRef}
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center overflow-hidden"
+      style={{ filter: "brightness(1.35) saturate(1.15)" }}
     >
-      <MmLogo className="h-auto w-[min(88vw,760px)] brightness-125" />
+      <MmLogo className="h-auto w-[min(88vw,760px)]" />
     </div>
   );
 }
