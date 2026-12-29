@@ -310,7 +310,7 @@ export function EasterEggTerminal({
         onClick={onRestore}
         aria-label="Expand SHELL panel"
         aria-expanded={false}
-        className="fixed bottom-16 left-4 z-50 flex items-center gap-2 border border-l-4 border-l-accent border-border bg-[hsl(var(--background)/0.98)] px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.2em] text-accent shadow-[inset_0_-2px_0_hsl(38_100%_62%),0_4px_16px_hsl(30_30%_2%/0.6)] transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        className="fixed bottom-16 right-[132px] z-50 flex items-center gap-2 border border-l-4 border-l-accent border-border bg-[hsl(var(--background)/0.98)] px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.2em] text-accent shadow-[inset_0_-2px_0_hsl(38_100%_62%),0_4px_16px_hsl(30_30%_2%/0.6)] transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         SHELL
       </button>
@@ -582,7 +582,7 @@ export function EasterEggTerminal({
     // Mobile: centered modal with a backdrop. Desktop (md+): a
     // pointer-events-none frame so the page stays usable, with the
     // panel docked right, between the header/tab bar and the footer.
-    <div className="fixed inset-x-3 top-[96px] bottom-[52px] z-50 flex justify-center bg-black/70 sm:inset-x-6 md:inset-x-auto md:right-0 md:left-auto md:top-[96px] md:bottom-[52px] md:bg-transparent md:pointer-events-none">
+    <div className="fixed inset-x-3 top-[max(96px,10dvh)] bottom-[max(52px,10dvh)] z-50 flex justify-center bg-black/70 sm:inset-x-6 md:inset-x-auto md:right-0 md:left-auto md:bg-transparent md:pointer-events-none">
       <div
         role="dialog"
         aria-modal={desktop ? undefined : true}

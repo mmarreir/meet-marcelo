@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowUp, Minus, X } from "lucide-react";
+import { ArrowUp, Bell, Minus, X } from "lucide-react";
 import { QA, matchQa, type QaEntry } from "@/lib/qa";
+import { tryTool } from "@/lib/tools";
 
 type TabValue = QaEntry["tab"];
 
@@ -30,7 +31,7 @@ type ProgressState = {
 
 type Answer = {
   text: string;
-  source: "retrieval" | "generated" | "general" | "fallback";
+  source: "retrieval" | "generated" | "general" | "fallback" | "tool";
   entry?: QaEntry;
 };
 
@@ -41,6 +42,7 @@ type ChatMessage = {
   source?: Answer["source"];
   entry?: QaEntry;
   stats?: { device: string; tokPerSec: number };
+  action?: { label: string; href: string };
 };
 
 // Claude-style spinner verbs, rotated while the model works.
@@ -377,12 +379,15 @@ export function AskPanel({
         onClick={onRestore}
         aria-label={`Expand ASK panel${unread > 0 ? `, ${unread} new answer${unread > 1 ? "s" : ""}` : ""}`}
         aria-expanded={false}
-        className="fixed bottom-16 left-[128px] z-50 flex items-center gap-2 border border-l-4 border-l-accent border-border bg-[hsl(var(--background)/0.98)] px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.2em] text-accent shadow-[inset_0_-2px_0_hsl(38_100%_62%),0_4px_16px_hsl(30_30%_2%/0.6)] transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        className="fixed bottom-16 right-4 z-50 flex items-center gap-2 border border-l-4 border-l-accent border-border bg-[hsl(var(--background)/0.98)] px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.2em] text-accent shadow-[inset_0_-2px_0_hsl(38_100%_62%),0_4px_16px_hsl(30_30%_2%/0.6)] transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         ASK
-        {unread > 0 ? (
-          <span className="rounded-full bg-accent px-1.5 text-[11px] font-bold leading-5 text-accent-foreground">{unread}</span>
-        ) : null}
+        <span className="flex items-center gap-1">
+          <Bell className="h-3.5 w-3.5" />
+          {unread > 0 ? (
+            <span className="rounded-full bg-accent px-1.5 text-[11px] font-bold leading-5 text-accent-foreground">{unread}</span>
+          ) : null}
+        </span>
       </button>
     );
   }
@@ -402,6 +407,14 @@ export function AskPanel({
     setError(null);
     setProgress(null);
     pushMessage({ role: "user", text: trimmed });
+
+    // Deterministic tools first: calculator, converter, clock, random.
+    const tool = tryTool(trimmed);
+    if (tool) {
+      pushMessage({ role: "assistant", text: tool.text, source: "tool", action: tool.action });
+      setStatus("ready");
+      return;
+    }
 
     const retrieval = matchQa(trimmed);
     if (retrieval) {
@@ -537,7 +550,7 @@ export function AskPanel({
     // Mobile: centered modal with a backdrop. Desktop (md+): a
     // pointer-events-none frame so the page stays usable, with the
     // panel docked right, between the header/tab bar and the footer.
-    <div className="fixed inset-x-3 top-[96px] bottom-[52px] z-50 flex justify-center bg-black/70 sm:inset-x-6 md:inset-x-auto md:right-0 md:left-auto md:top-[96px] md:bottom-[52px] md:bg-transparent md:pointer-events-none">
+    <div className="fixed inset-x-3 top-[max(96px,10dvh)] bottom-[max(52px,10dvh)] z-50 flex justify-center bg-black/70 sm:inset-x-6 md:inset-x-auto md:right-0 md:left-auto md:bg-transparent md:pointer-events-none">
       <div
         role="dialog"
         aria-modal={desktop ? undefined : true}
@@ -587,7 +600,7 @@ export function AskPanel({
           ) : null}
           {(preloadState.status === "idle" || preloadState.status === "error") && !busy ? (
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              Runs 100% on your device — 0 server calls. Nothing downloads until you tap Load or ask a generated question.
+              Runs 100% on your device — 0 server calls. It warms up in the background once you enter the site, or tap Load to start it now.
             </p>
           ) : null}
           {thread.length === 0 ? (
@@ -615,7 +628,7 @@ export function AskPanel({
               ) : (
                 <div key={message.id} className="border border-border bg-background/40 p-4">
                   <p className="mono mb-2 text-xs uppercase tracking-[0.2em] text-accent">
-                    [{message.source === "retrieval" ? "retrieval" : message.source === "fallback" ? "fallback" : message.source === "general" ? "general" : "generated"}]
+                    [{message.source === "retrieval" ? "retrieval" : message.source === "fallback" ? "fallback" : message.source === "general" ? "general" : message.source === "tool" ? "tool" : "generated"}]
                   </p>
                   <p className="text-sm leading-relaxed sm:text-base">{message.text}</p>
                   {message.source === "generated" ? (
@@ -627,6 +640,16 @@ export function AskPanel({
                     <p className="mono mt-2 text-[11px] uppercase tracking-[0.15em] text-muted-foreground">
                       {message.stats.device} · {message.stats.tokPerSec} tok/s · 0 server calls
                     </p>
+                  ) : null}
+                  {message.action ? (
+                    <a
+                      href={message.action.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mono mt-3 inline-flex min-h-11 items-center px-1 py-2 text-xs text-accent transition-colors hover:text-foreground"
+                    >
+                      {message.action.label} ↗
+                    </a>
                   ) : null}
                   {message.entry ? (
                     <button

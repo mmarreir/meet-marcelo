@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { AskPanel } from "@/components/ask-panel";
+import { AskPanel, loadAskModel } from "@/components/ask-panel";
 import { Bootloader } from "@/components/bootloader";
 import { EasterEggTerminal } from "@/components/easter-egg-terminal";
 import { PanelEntrance } from "@/components/panel-entrance";
@@ -172,6 +172,22 @@ export function TerminalShell() {
     initialPanelInRef.current = true;
     if (panelRef.current) animatePanelIn(panelRef.current);
   }, []);
+
+  // Warm the Ask model once the user is inside the site, so it is READY
+  // by the time they open ASK. Idle-scheduled: never blocks the boot.
+  useEffect(() => {
+    if (!booted) return;
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    if (typeof idleWindow.requestIdleCallback === "function") {
+      const handle = idleWindow.requestIdleCallback(loadAskModel, { timeout: 3000 });
+      return () => idleWindow.cancelIdleCallback?.(handle);
+    }
+    const timeout = setTimeout(loadAskModel, 2000);
+    return () => clearTimeout(timeout);
+  }, [booted]);
 
   useEffect(() => {
     const moveIndicator = () => {
