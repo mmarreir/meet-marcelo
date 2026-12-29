@@ -269,6 +269,7 @@ export function EasterEggTerminal({
   open,
   desktop = false,
   minimized = false,
+  otherOpen = false,
   onMinimize,
   onRestore,
   onClose,
@@ -277,6 +278,7 @@ export function EasterEggTerminal({
   open: boolean;
   desktop?: boolean;
   minimized?: boolean;
+  otherOpen?: boolean;
   onMinimize?: () => void;
   onRestore?: () => void;
   onClose: () => void;
@@ -310,6 +312,7 @@ export function EasterEggTerminal({
         onClick={onRestore}
         aria-label="Expand SHELL panel"
         aria-expanded={false}
+        style={otherOpen && desktop ? { right: 444 } : undefined}
         className="fixed bottom-16 right-[132px] z-50 flex items-center gap-2 border border-l-4 border-l-accent border-border bg-[hsl(var(--background)/0.98)] px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.2em] text-accent shadow-[inset_0_-2px_0_hsl(38_100%_62%),0_4px_16px_hsl(30_30%_2%/0.6)] transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         SHELL

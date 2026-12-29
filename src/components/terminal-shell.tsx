@@ -145,22 +145,13 @@ export function TerminalShell() {
   }, []);
 
   const toggleShell = useCallback(() => {
-    if (shellMinimized) {
-      setShellMinimized(false);
-      return;
-    }
-    if (shellOpen) setShellMinimized(true);
-    else openShell();
+    if (shellMinimized || !shellOpen) openShell();
+    else setShellMinimized(true);
   }, [shellMinimized, shellOpen, openShell]);
 
   const toggleAsk = useCallback(() => {
-    if (askMinimized) {
-      setAskMinimized(false);
-      setAskUnread(0);
-      return;
-    }
-    if (askOpen) setAskMinimized(true);
-    else openAsk();
+    if (askMinimized || !askOpen) openAsk();
+    else setAskMinimized(true);
   }, [askMinimized, askOpen, openAsk]);
 
   useEffect(() => {
@@ -251,12 +242,10 @@ export function TerminalShell() {
       event.preventDefault();
       // Backtick restores a minimized SHELL, minimizes an expanded one,
       // and opens (and expands) it otherwise.
-      if (shellMinimized) {
-        setShellMinimized(false);
-      } else if (shellOpen) {
-        setShellMinimized(true);
-      } else {
+      if (shellMinimized || !shellOpen) {
         openShell();
+      } else {
+        setShellMinimized(true);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -469,8 +458,9 @@ export function TerminalShell() {
           open
           desktop={isDesktop}
           minimized={shellMinimized}
+          otherOpen={askOpen && !askMinimized}
           onMinimize={() => setShellMinimized(true)}
-          onRestore={() => setShellMinimized(false)}
+          onRestore={openShell}
           onClose={closeShell}
           onOpenTab={(id) => {
             selectTab(id);
@@ -484,15 +474,13 @@ export function TerminalShell() {
           open
           desktop={isDesktop}
           minimized={askMinimized}
+          otherOpen={shellOpen && !shellMinimized}
           unread={askUnread}
           onNewAnswer={() => {
             if (askMinimizedRef.current) setAskUnread((count) => count + 1);
           }}
           onMinimize={() => setAskMinimized(true)}
-          onRestore={() => {
-            setAskMinimized(false);
-            setAskUnread(0);
-          }}
+          onRestore={openAsk}
           onClose={closeAsk}
           onNavigate={(id) => {
             selectTab(id);
