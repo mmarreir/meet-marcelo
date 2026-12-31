@@ -170,7 +170,7 @@ export function PhosphorBackground({
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
     >
       <div ref={gridRef} className="dot-grid" />
       <div ref={rainRef} className="absolute inset-0">

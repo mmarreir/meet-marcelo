@@ -402,7 +402,7 @@ export function TerminalShell() {
           Skip to content
         </a>
 
-        <header className="relative z-10 flex min-h-11 items-center gap-3 border-b border-border bg-[hsl(var(--background)/0.85)] px-4 py-2 sm:px-6">
+        <header className="relative z-10 flex min-h-11 items-center gap-3 border-b border-border bg-background px-4 py-2 sm:px-6">
           <Image src="/mm-logo.jpg" alt="Marcelo Marreiros" width={28} height={28} priority className="h-7 w-7 shrink-0 object-cover" />
           <h1 className="mono absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center text-xs leading-snug tracking-[0.2em] text-accent sm:static sm:translate-x-0 sm:translate-y-0 sm:text-left sm:text-sm">
             <span className="block sm:inline">MARCELO MARREIROS</span>{" "}
@@ -554,7 +554,7 @@ export function TerminalShell() {
           </div>
         </main>
 
-        <footer className="relative z-10 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 border-t border-border bg-[hsl(var(--background)/0.9)] px-4 py-2 text-xs sm:px-6">
+        <footer className="relative z-10 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 border-t border-border bg-background px-4 py-2 text-xs sm:px-6">
           <a
             href="https://github.com/mmarreir/meet-marcelo"
             target="_blank"
