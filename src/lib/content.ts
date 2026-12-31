@@ -178,5 +178,7 @@ export const certifications = [
   },
 ];
 
+export type Certification = (typeof certifications)[number];
+
 export const featuredCertifications = certifications.filter((cert) => cert.category === "featured");
 export const otherCertifications = certifications.filter((cert) => cert.category === "other");

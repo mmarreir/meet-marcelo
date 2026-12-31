@@ -47,7 +47,78 @@ const MAX_DEPTH = 50;
 const MAX_POWER_EXPONENT = 1000;
 const MAX_RESULT_DIGITS = 100;
 
-function evaluateExactIntegerArithmetic(tokens: Token[]): bigint | null {
+type NumberToken = Extract<Token, { kind: "number" }>;
+
+type ParserOps<T extends number | bigint> = {
+  zero: T;
+  one: T;
+  fromToken: (token: NumberToken) => T | null;
+  negate: (value: T) => T;
+  add: (left: T, right: T) => T;
+  subtract: (left: T, right: T) => T;
+  multiply: (left: T, right: T) => T;
+  divide: ((left: T, right: T) => T | null) | null;
+  modulo: (left: T, right: T) => T | null;
+  power: (base: T, exponent: T) => T | null;
+  termOperators: readonly string[];
+  advanceDepthInLoops: boolean;
+};
+
+function bigintParserOps(): ParserOps<bigint> {
+  const zero = BigInt(0);
+  const one = BigInt(1);
+  return {
+    zero,
+    one,
+    fromToken: (token) => {
+      if (!/^\d+$/.test(token.raw)) return null;
+      try {
+        return BigInt(token.raw);
+      } catch {
+        return null;
+      }
+    },
+    negate: (value) => -value,
+    add: (left, right) => left + right,
+    subtract: (left, right) => left - right,
+    multiply: (left, right) => left * right,
+    divide: null,
+    modulo: (left, right) => (right === zero ? null : left % right),
+    power: (base, exponent) => {
+      if (exponent < zero || exponent > BigInt(MAX_POWER_EXPONENT)) return null;
+      if (exponent > zero && base !== zero && base !== one && base !== -one) {
+        if (Number(exponent) * base.toString().length > MAX_RESULT_DIGITS) return null;
+      }
+      return base ** exponent;
+    },
+    termOperators: ["*", "%"],
+    advanceDepthInLoops: true,
+  };
+}
+
+function numberParserOps(): ParserOps<number> {
+  const zero = 0;
+  const one = 1;
+  return {
+    zero,
+    one,
+    fromToken: (token) => token.value,
+    negate: (value) => -value,
+    add: (left, right) => left + right,
+    subtract: (left, right) => left - right,
+    multiply: (left, right) => left * right,
+    divide: (left, right) => (right === zero ? null : left / right),
+    modulo: (left, right) => (right === zero ? null : left % right),
+    power: (base, exponent) => base ** exponent,
+    termOperators: ["*", "/", "%"],
+    advanceDepthInLoops: false,
+  };
+}
+
+const BIGINT_OPS: ParserOps<bigint> = bigintParserOps();
+const NUMBER_OPS: ParserOps<number> = numberParserOps();
+
+function parseExpression<T extends number | bigint>(tokens: Token[], ops: ParserOps<T>): T | null {
   let pos = 0;
 
   function peekOp(...values: string[]): boolean {
@@ -55,23 +126,20 @@ function evaluateExactIntegerArithmetic(tokens: Token[]): bigint | null {
     return token?.kind === "op" && values.includes(token.value);
   }
 
-  function parseAtom(depth: number): bigint | null {
+  function parseAtom(depth: number): T | null {
     if (depth > MAX_DEPTH) return null;
     const token = tokens[pos];
     if (!token) return null;
     if (token.kind === "number") {
-      if (!/^\d+$/.test(token.raw)) return null;
+      const value = ops.fromToken(token);
+      if (value === null) return null;
       pos += 1;
-      try {
-        return BigInt(token.raw);
-      } catch {
-        return null;
-      }
+      return value;
     }
     if (token.kind === "op" && token.value === "-") {
       pos += 1;
       const value = parseAtom(depth + 1);
-      return value === null ? null : -value;
+      return value === null ? null : ops.negate(value);
     }
     if (token.kind === "op" && token.value === "+") {
       pos += 1;
@@ -87,47 +155,58 @@ function evaluateExactIntegerArithmetic(tokens: Token[]): bigint | null {
     return null;
   }
 
-  function parsePower(depth: number): bigint | null {
+  function parsePower(depth: number): T | null {
     const base = parseAtom(depth);
     if (base === null) return null;
     if (peekOp("^")) {
       pos += 1;
       const exponent = parsePower(depth + 1);
-      if (exponent === null || exponent < 0 || exponent > MAX_POWER_EXPONENT) return null;
-      if (exponent > 0 && base !== BigInt(0) && base !== BigInt(1) && base !== BigInt(-1)) {
-        if (Number(exponent) * base.toString().length > MAX_RESULT_DIGITS) return null;
-      }
-      return base ** exponent;
+      if (exponent === null) return null;
+      return ops.power(base, exponent);
     }
     return base;
   }
 
-  function parseTerm(depth: number): bigint | null {
+  function parseTerm(depth: number): T | null {
     let value = parsePower(depth);
     if (value === null) return null;
-    while (peekOp("*", "%")) {
-      const operator = tokens[pos].kind === "op" ? tokens[pos].value : "";
+    while (ops.termOperators.some((operator) => peekOp(operator))) {
+      const token = tokens[pos];
+      if (!token || token.kind !== "op") return null;
+      const operator = token.value;
       pos += 1;
-      const rhs = parsePower(depth + 1);
+      const rhs = parsePower(depth + (ops.advanceDepthInLoops ? 1 : 0));
       if (rhs === null) return null;
-      if (operator === "*") value *= rhs;
-      else {
-        if (rhs === BigInt(0)) return null;
-        value %= rhs;
+      if (operator === "*") {
+        value = ops.multiply(value, rhs);
+      } else if (operator === "/") {
+        const divide = ops.divide;
+        if (!divide) return null;
+        const quotient = divide(value, rhs);
+        if (quotient === null) return null;
+        value = quotient;
+      } else if (operator === "%") {
+        const remainder = ops.modulo(value, rhs);
+        if (remainder === null) return null;
+        value = remainder;
+      } else {
+        return null;
       }
     }
     return value;
   }
 
-  function parseExpr(depth: number): bigint | null {
+  function parseExpr(depth: number): T | null {
     let value = parseTerm(depth);
     if (value === null) return null;
     while (peekOp("+", "-")) {
-      const operator = tokens[pos].kind === "op" ? tokens[pos].value : "";
+      const token = tokens[pos];
+      if (!token || token.kind !== "op") return null;
+      const operator = token.value;
       pos += 1;
-      const rhs = parseTerm(depth + 1);
+      const rhs = parseTerm(depth + (ops.advanceDepthInLoops ? 1 : 0));
       if (rhs === null) return null;
-      value = operator === "+" ? value + rhs : value - rhs;
+      value = operator === "+" ? ops.add(value, rhs) : ops.subtract(value, rhs);
     }
     return value;
   }
@@ -137,92 +216,14 @@ function evaluateExactIntegerArithmetic(tokens: Token[]): bigint | null {
   return result;
 }
 
+function evaluateExactIntegerArithmetic(tokens: Token[]): bigint | null {
+  return parseExpression(tokens, BIGINT_OPS);
+}
+
 function evaluateExpression(input: string): number | null {
   const tokenized = tokenizeExpression(input);
   if (!tokenized) return null;
-  const tokens: Token[] = tokenized;
-  let pos = 0;
-
-  function peekOp(...values: string[]): boolean {
-    const token = tokens[pos];
-    return token?.kind === "op" && values.includes(token.value);
-  }
-
-  function parseAtom(depth = 0): number | null {
-    if (depth > MAX_DEPTH) return null;
-    const token = tokens[pos];
-    if (!token) return null;
-    if (token.kind === "number") {
-      pos += 1;
-      return token.value;
-    }
-    if (token.kind === "op" && token.value === "-") {
-      pos += 1;
-      const value = parseAtom(depth + 1);
-      return value === null ? null : -value;
-    }
-    if (token.kind === "op" && token.value === "+") {
-      pos += 1;
-      return parseAtom(depth + 1);
-    }
-    if (token.kind === "op" && token.value === "(") {
-      pos += 1;
-      const value = parseExpr(depth + 1);
-      if (value === null || !peekOp(")")) return null;
-      pos += 1;
-      return value;
-    }
-    return null;
-  }
-
-  function parsePower(depth = 0): number | null {
-    const base = parseAtom(depth);
-    if (base === null) return null;
-    if (peekOp("^")) {
-      pos += 1;
-      const exponent = parsePower(depth + 1);
-      if (exponent === null) return null;
-      return base ** exponent;
-    }
-    return base;
-  }
-
-  function parseTerm(depth = 0): number | null {
-    let value = parsePower(depth);
-    if (value === null) return null;
-    while (peekOp("*", "/", "%")) {
-      const operator = tokens[pos].kind === "op" ? tokens[pos].value : "";
-      pos += 1;
-      const rhs = parsePower(depth);
-      if (rhs === null) return null;
-      if (operator === "*") value *= rhs;
-      else if (operator === "/") {
-        if (rhs === 0) return null;
-        value /= rhs;
-      } else {
-        if (rhs === 0) return null;
-        value %= rhs;
-      }
-    }
-    return value;
-  }
-
-  function parseExpr(depth = 0): number | null {
-    let value = parseTerm(depth);
-    if (value === null) return null;
-    while (peekOp("+", "-")) {
-      const operator = tokens[pos].kind === "op" ? tokens[pos].value : "";
-      pos += 1;
-      const rhs = parseTerm(depth);
-      if (rhs === null) return null;
-      value = operator === "+" ? value + rhs : value - rhs;
-    }
-    return value;
-  }
-
-  const result = parseExpr();
-  if (result === null || pos !== tokens.length) return null;
-  return result;
+  return parseExpression(tokenized, NUMBER_OPS);
 }
 
 function isDecimalFreeAndDivisionFree(input: string): boolean {

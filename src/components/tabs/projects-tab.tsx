@@ -1,6 +1,33 @@
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { publication } from "@/lib/content";
 
+const OPEN_SOURCE = [
+  {
+    name: "LayerRate",
+    description:
+      "A pricing calculator for 3D prints that shows material, machine time, power, labor, and failed prints in the quote. The calculation core takes grams, hours, power, and fees, and returns a full cost breakdown.",
+    links: [
+      { label: "layer-rate", href: "https://github.com/mmarreir/layer-rate" },
+      { label: "layer-rate-core", href: "https://github.com/mmarreir/layer-rate-core" },
+    ],
+  },
+  {
+    name: "nofussqr",
+    description: "A QR code generator that runs in the browser, so the text and logo stay on the device.",
+    links: [{ label: "github.com/mmarreir/nofussqr", href: "https://github.com/mmarreir/nofussqr" }],
+  },
+  {
+    name: "torrid",
+    description: "A Windows tray monitor for CPU and GPU temperatures, with hot spot and VRAM readings and toast alerts.",
+    links: [{ label: "github.com/mmarreir/torrid", href: "https://github.com/mmarreir/torrid" }],
+  },
+  {
+    name: "power-genie",
+    description: "A Windows tray tool that switches power plans when a chosen app starts or closes.",
+    links: [{ label: "github.com/mmarreir/power-genie", href: "https://github.com/mmarreir/power-genie" }],
+  },
+];
+
 export function ProjectsTab() {
   return (
     <div className="space-y-10">
@@ -91,78 +118,26 @@ export function ProjectsTab() {
           <h3 className="text-2xl font-semibold sm:text-3xl">Open Source</h3>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
-          <article className="panel p-5">
-            <h4 className="text-lg font-semibold">LayerRate</h4>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              A pricing calculator for 3D prints that shows material, machine time, power, labor, and failed prints in
-              the quote. The calculation core takes grams, hours, power, and fees, and returns a full cost breakdown.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-3 text-xs">
-              <a
-                href="https://github.com/mmarreir/layer-rate"
-                target="_blank"
-                rel="noreferrer"
-                className="mono inline-flex min-h-11 items-center gap-1 px-1 py-2 text-accent transition-colors hover:text-foreground"
-              >
-                layer-rate
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </a>
-              <a
-                href="https://github.com/mmarreir/layer-rate-core"
-                target="_blank"
-                rel="noreferrer"
-                className="mono inline-flex min-h-11 items-center gap-1 px-1 py-2 text-accent transition-colors hover:text-foreground"
-              >
-                layer-rate-core
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </a>
-            </div>
-          </article>
-          <article className="panel p-5">
-            <h4 className="text-lg font-semibold">nofussqr</h4>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              A QR code generator that runs in the browser, so the text and logo stay on the device.
-            </p>
-            <a
-              href="https://github.com/mmarreir/nofussqr"
-              target="_blank"
-              rel="noreferrer"
-              className="mono mt-3 inline-flex min-h-11 items-center gap-1 px-1 py-2 text-xs text-accent transition-colors hover:text-foreground"
-            >
-              github.com/mmarreir/nofussqr
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </a>
-          </article>
-          <article className="panel p-5">
-            <h4 className="text-lg font-semibold">torrid</h4>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              A Windows tray monitor for CPU and GPU temperatures, with hot spot and VRAM readings and toast alerts.
-            </p>
-            <a
-              href="https://github.com/mmarreir/torrid"
-              target="_blank"
-              rel="noreferrer"
-              className="mono mt-3 inline-flex min-h-11 items-center gap-1 px-1 py-2 text-xs text-accent transition-colors hover:text-foreground"
-            >
-              github.com/mmarreir/torrid
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </a>
-          </article>
-          <article className="panel p-5">
-            <h4 className="text-lg font-semibold">power-genie</h4>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              A Windows tray tool that switches power plans when a chosen app starts or closes.
-            </p>
-            <a
-              href="https://github.com/mmarreir/power-genie"
-              target="_blank"
-              rel="noreferrer"
-              className="mono mt-3 inline-flex min-h-11 items-center gap-1 px-1 py-2 text-xs text-accent transition-colors hover:text-foreground"
-            >
-              github.com/mmarreir/power-genie
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </a>
-          </article>
+          {OPEN_SOURCE.map((project) => (
+            <article key={project.name} className="panel p-5">
+              <h4 className="text-lg font-semibold">{project.name}</h4>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{project.description}</p>
+              <div className="mt-3 flex flex-wrap gap-3 text-xs">
+                {project.links.map((link) => (
+                  <a
+                    key={link.href}
+                    href={link.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mono inline-flex min-h-11 items-center gap-1 px-1 py-2 text-accent transition-colors hover:text-foreground"
+                  >
+                    {link.label}
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </a>
+                ))}
+              </div>
+            </article>
+          ))}
         </div>
       </section>
 

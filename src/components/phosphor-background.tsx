@@ -5,6 +5,7 @@ import gsap from "gsap";
 import { MmLogo } from "@/components/mm-logo";
 import { TabIcon } from "@/components/tab-icon";
 import { TAB_ICON_RASTERS } from "@/lib/icon-rasters";
+import type { TabId } from "@/lib/tabs";
 
 const GLYPHS = "0123456789abcdef<>/{}$#";
 const GLYPH_COUNT = 150;
@@ -49,7 +50,7 @@ export function PhosphorBackground({
   tab,
 }: {
   active: boolean;
-  tab: "summary" | "experience" | "education" | "certs" | "projects";
+  tab: TabId;
 }) {
   const gridRef = useRef<HTMLDivElement>(null);
   const rainRef = useRef<HTMLDivElement>(null);
