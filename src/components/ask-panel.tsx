@@ -328,13 +328,20 @@ function isSafeActionHref(href: string): boolean {
   }
 }
 
+const ADAPTER_REQUEST_TIMEOUT_MS = 5000;
+
 async function pickDevice(): Promise<{ device: "webgpu" | "wasm"; dtype: "q4" | "q4f16" }> {
   const gpu = (navigator as unknown as {
     gpu?: { requestAdapter: () => Promise<{ features?: Set<string> } | null> };
   }).gpu;
   if (!gpu) return { device: "wasm", dtype: "q4" };
   try {
-    const adapter = await gpu.requestAdapter();
+    const adapter = await Promise.race([
+      gpu.requestAdapter(),
+      new Promise<null>((resolve) => {
+        setTimeout(() => resolve(null), ADAPTER_REQUEST_TIMEOUT_MS);
+      }),
+    ]);
     if (!adapter) return { device: "wasm", dtype: "q4" };
     const adapterSupportsShaderF16 = adapter.features?.has(SHADER_F16_FEATURE) === true;
     return { device: "webgpu", dtype: adapterSupportsShaderF16 ? "q4f16" : "q4" };
