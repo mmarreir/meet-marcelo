@@ -9,13 +9,12 @@ import {
   publication,
   skills,
 } from "@/lib/content";
+import { TAB_IDS, type TabId } from "@/lib/tabs";
 
 type FileNode = { type: "file"; content: string[] };
 type DirNode = { type: "dir"; children: Record<string, Node> };
 type Node = FileNode | DirNode;
 
-const TAB_IDS = ["summary", "experience", "education", "certs", "projects"] as const;
-type TabIdValue = (typeof TAB_IDS)[number];
 const PANEL_ENTER_FALLBACK_MS = 60;
 
 function file(content: string | string[]): FileNode {
@@ -670,7 +669,7 @@ type ExecResult = {
   close?: boolean;
   clear?: boolean;
   clearHistory?: boolean;
-  openTab?: TabIdValue;
+  openTab?: TabId;
 };
 
 function ok(lines: (string | OutLine)[], status = 0): ExecResult {
@@ -1198,7 +1197,7 @@ function executeCommand(words: string[], ctx: Ctx, stdin: string[] | null, histo
     case "open": {
       const target = (args[0] ?? "").toLowerCase();
       if ((TAB_IDS as readonly string[]).includes(target)) {
-        return { lines: [], status: 0, openTab: target as TabIdValue };
+        return { lines: [], status: 0, openTab: target as TabId };
       }
       return err(`open: unknown tab "${target}". Try: ${TAB_IDS.join(", ")}`);
     }
@@ -1277,7 +1276,7 @@ export function EasterEggTerminal({
   onMinimize?: () => void;
   onClose: () => void;
   onExited?: () => void;
-  onOpenTab?: (tab: TabIdValue) => void;
+  onOpenTab?: (tab: TabId) => void;
 }) {
   const [lines, setLines] = useState<Line[]>(() => []);
   const [cwd, setCwd] = useState<string[]>([]);

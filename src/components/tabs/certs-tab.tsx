@@ -1,5 +1,26 @@
+import type { ReactNode } from "react";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
-import { featuredCertifications, otherCertifications } from "@/lib/content";
+import { featuredCertifications, otherCertifications, type Certification } from "@/lib/content";
+
+function CertRow({ cert, meta }: { cert: Certification; meta: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2 border-b border-border/70 px-4 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <p className="text-sm font-semibold">{cert.title}</p>
+        {meta}
+      </div>
+      <a
+        href={cert.link}
+        target="_blank"
+        rel="noreferrer"
+        className="mono inline-flex min-h-11 items-center gap-1 px-1 py-2 text-xs text-accent transition-colors hover:text-foreground"
+      >
+        View Credential
+        <ArrowUpRight className="h-3.5 w-3.5" />
+      </a>
+    </div>
+  );
+}
 
 export function CertsTab() {
   return (
@@ -37,24 +58,13 @@ export function CertsTab() {
             </summary>
             <div className="border-t border-border">
               {featuredCertifications.map((cert) => (
-                <div
+                <CertRow
                   key={cert.credentialId}
-                  className="flex flex-col gap-2 border-b border-border/70 px-4 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div>
-                    <p className="text-sm font-semibold">{cert.title}</p>
+                  cert={cert}
+                  meta={
                     <p className="mono mt-1 text-xs text-muted-foreground">Credential ID: {cert.credentialId}</p>
-                  </div>
-                  <a
-                    href={cert.link}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mono inline-flex min-h-11 items-center gap-1 px-1 py-2 text-xs text-accent transition-colors hover:text-foreground"
-                  >
-                    View Credential
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </a>
-                </div>
+                  }
+                />
               ))}
             </div>
           </details>
@@ -72,26 +82,15 @@ export function CertsTab() {
           </summary>
           <div className="border-t border-border">
             {otherCertifications.map((cert) => (
-              <div
+              <CertRow
                 key={cert.credentialId}
-                className="flex flex-col gap-2 border-b border-border/70 px-4 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div>
-                  <p className="text-sm font-semibold sm:text-base">{cert.title}</p>
+                cert={cert}
+                meta={
                   <p className="mt-1 text-sm text-muted-foreground">
                     {cert.issuer} · {cert.issued}
                   </p>
-                </div>
-                <a
-                  href={cert.link}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mono inline-flex min-h-11 items-center gap-1 px-1 py-2 text-xs text-accent transition-colors hover:text-foreground"
-                >
-                  View Credential
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                </a>
-              </div>
+                }
+              />
             ))}
           </div>
         </details>

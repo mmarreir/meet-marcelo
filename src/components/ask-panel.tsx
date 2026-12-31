@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUp, Minus, X } from "lucide-react";
-import { QA, matchQa, type QaEntry } from "@/lib/qa";
+import { GREETING_ENTRY_Q, QA, matchQa, scanKeywords, tokenize, type QaEntry } from "@/lib/qa";
 import { tryTool } from "@/lib/tools";
 
 type TabValue = QaEntry["tab"];
@@ -197,40 +197,8 @@ const DEGENERATE_FALLBACK =
 const GENERAL_FALLBACK =
   "That came out garbled, so I discarded it. Try rephrasing the question, or ask about Marcelo's experience, skills, or projects.";
 
-const STOPWORDS = new Set([
-  "a", "an", "the", "is", "are", "was", "were", "do", "does", "did", "you", "your",
-  "i", "me", "my", "to", "of", "in", "on", "at", "for", "and", "or", "but",
-  "what", "when", "where", "who", "how", "can", "could", "please", "tell",
-  "about", "with", "from", "by", "as", "it", "its", "this", "that", "have",
-  "has", "had", "be", "been", "am", "if", "any", "some",
-]);
-
-function tokenize(value: string): string[] {
-  return value
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((token) => token.length > 0 && !STOPWORDS.has(token));
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-const KEYWORD_WORD_BOUNDARY_MATCH_SCORE = 4;
-const KEYWORD_TOKEN_MATCH_SCORE = 1;
-const KEYWORD_TOKEN_MIN_LENGTH = 3;
-const MIN_KEYWORD_TOKEN_HITS_TO_QUALIFY = 2;
 const ANSWER_PREFIX_TIE_BREAK_MIN_TOKEN_LENGTH = 4;
 const ANSWER_PREFIX_TIE_BREAK_SCORE = 0.5;
-const GREETING_ENTRY_QUESTION = "Hi!";
-
-function matchesKeywordAtWordBoundary(keyword: string, queryLower: string): boolean {
-  return new RegExp(`\\b${escapeRegExp(keyword.toLowerCase())}\\b`).test(queryLower);
-}
-
-function isMultiWordPhrase(keyword: string): boolean {
-  return keyword.includes(" ");
-}
 
 function sharesPrefixWith(token: string, other: string): boolean {
   return token.startsWith(other) || other.startsWith(token);
@@ -240,21 +208,8 @@ function topContextEntries(query: string, limit = 2): QaEntry[] {
   const queryTokens = new Set(tokenize(query));
   const queryLower = query.toLowerCase();
   const scored = QA.map((entry) => {
-    let score = 0;
-    let multiWordPhraseMatched = false;
-    let keywordTokenHits = 0;
-    for (const keyword of entry.keywords) {
-      if (matchesKeywordAtWordBoundary(keyword, queryLower)) {
-        score += KEYWORD_WORD_BOUNDARY_MATCH_SCORE;
-        if (isMultiWordPhrase(keyword)) multiWordPhraseMatched = true;
-      }
-      for (const token of tokenize(keyword)) {
-        if (token.length >= KEYWORD_TOKEN_MIN_LENGTH && queryTokens.has(token)) {
-          score += KEYWORD_TOKEN_MATCH_SCORE;
-          keywordTokenHits += 1;
-        }
-      }
-    }
+    const scan = scanKeywords(entry, queryTokens, queryLower);
+    let score = scan.score;
     for (const token of tokenize(`${entry.q} ${entry.answer}`)) {
       if (
         token.length >= ANSWER_PREFIX_TIE_BREAK_MIN_TOKEN_LENGTH &&
@@ -269,11 +224,11 @@ function topContextEntries(query: string, limit = 2): QaEntry[] {
     return {
       entry,
       score,
-      qualifies: multiWordPhraseMatched || keywordTokenHits >= MIN_KEYWORD_TOKEN_HITS_TO_QUALIFY,
+      qualifies: scan.multiWordPhraseMatched || scan.keywordHits >= 2,
     };
   }).sort((a, b) => b.score - a.score);
   return scored
-    .filter((item) => item.qualifies && item.entry.q !== GREETING_ENTRY_QUESTION)
+    .filter((item) => item.qualifies && item.entry.q !== GREETING_ENTRY_Q)
     .slice(0, limit)
     .map((item) => item.entry);
 }
@@ -739,7 +694,7 @@ export function AskPanel({
               onClick={loadAskModel}
               className="mt-4 inline-flex min-h-11 items-center bg-accent px-5 py-3 text-sm font-semibold text-accent-foreground transition-opacity hover:opacity-90"
             >
-              Load Local AI (~461 MB)
+              Load Local AI
             </button>
           ) : null}
           {(preloadState.status === "idle" || preloadState.status === "error") && !busy ? (

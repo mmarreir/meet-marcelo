@@ -1,8 +1,10 @@
+import type { TabId } from "@/lib/tabs";
+
 export type QaEntry = {
   q: string;
   keywords: string[];
   answer: string;
-  tab: "summary" | "experience" | "education" | "certs" | "projects";
+  tab: TabId;
 };
 
 export const QA: QaEntry[] = [
@@ -414,7 +416,7 @@ export const QA: QaEntry[] = [
   },
 ];
 
-const STOPWORDS = new Set([
+export const STOPWORDS = new Set([
   "a",
   "an",
   "the",
@@ -468,7 +470,7 @@ const STOPWORDS = new Set([
   "some",
 ]);
 
-function tokenize(value: string): string[] {
+export function tokenize(value: string): string[] {
   return value
     .toLowerCase()
     .split(/[^a-z0-9]+/)
@@ -479,7 +481,7 @@ function normalizePhrase(value: string): string {
   return value.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
-const GREETING_ENTRY_Q = "Hi!";
+export const GREETING_ENTRY_Q = "Hi!";
 const GREETING_ONLY_TRIGGER_TOKENS = new Set(["hi", "hello", "hey", "sup", "yo", "hiya", "greetings"]);
 const GREETING_ONLY_ALLOWED_TOKENS = new Set([
   "hi",
@@ -504,6 +506,38 @@ const MIN_KEYWORD_HITS = 2;
 
 function qualifiesForRetrieval(phraseMatched: boolean, keywordHits: number): boolean {
   return phraseMatched || keywordHits >= MIN_KEYWORD_HITS;
+}
+
+export type KeywordScan = {
+  score: number;
+  phraseMatched: boolean;
+  multiWordPhraseMatched: boolean;
+  keywordHits: number;
+};
+
+export function scanKeywords(entry: QaEntry, queryTokens: Set<string>, queryLower: string): KeywordScan {
+  let score = 0;
+  let phraseMatched = false;
+  let multiWordPhraseMatched = false;
+  const keywordTokens = new Set<string>();
+  for (const keyword of entry.keywords) {
+    if (new RegExp(`\\b${normalizePhrase(keyword).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(queryLower)) {
+      score += PHRASE_MATCH_SCORE;
+      phraseMatched = true;
+      if (keyword.includes(" ")) multiWordPhraseMatched = true;
+    }
+    for (const token of tokenize(keyword)) {
+      if (token.length >= MIN_KEYWORD_TOKEN_LENGTH) keywordTokens.add(token);
+    }
+  }
+  let keywordHits = 0;
+  for (const token of keywordTokens) {
+    if (queryTokens.has(token)) {
+      score += KEYWORD_TOKEN_MATCH_SCORE;
+      keywordHits += 1;
+    }
+  }
+  return { score, phraseMatched, multiWordPhraseMatched, keywordHits };
 }
 
 function matchGreetingOnly(normalizedQuery: string): QaEntry | null {
@@ -532,33 +566,15 @@ export function matchQa(query: string): QaEntry | null {
 
   for (const entry of QA) {
     if (entry.q === GREETING_ENTRY_Q) continue;
-    let score = 0;
-    let phraseMatched = false;
-    let keywordHits = 0;
-    const keywordTokens = new Set<string>();
-    for (const keyword of entry.keywords) {
-      const phrase = normalizePhrase(keyword);
-      if (new RegExp(`\\b${phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(normalizedQuery)) {
-        score += PHRASE_MATCH_SCORE;
-        phraseMatched = true;
-      }
-      for (const token of tokenize(keyword)) {
-        if (token.length >= MIN_KEYWORD_TOKEN_LENGTH) keywordTokens.add(token);
-      }
-    }
-    for (const token of keywordTokens) {
-      if (queryTokens.has(token)) {
-        score += KEYWORD_TOKEN_MATCH_SCORE;
-        keywordHits += 1;
-      }
-    }
+    const scan = scanKeywords(entry, queryTokens, normalizedQuery);
+    let score = scan.score;
     for (const token of tokenize(entry.q)) {
       if (queryTokens.has(token)) score += QUESTION_TOKEN_MATCH_SCORE;
     }
     if (score > bestScore) {
       bestScore = score;
       best = entry;
-      bestQualifiesForRetrieval = qualifiesForRetrieval(phraseMatched, keywordHits);
+      bestQualifiesForRetrieval = qualifiesForRetrieval(scan.phraseMatched, scan.keywordHits);
     }
   }
 

@@ -21,16 +21,7 @@ import { SummaryTab } from "@/components/tabs/summary-tab";
 import Image from "next/image";
 import { ArrowUpRight, Check, Link2, Share2 } from "lucide-react";
 import { animateTabIndicator } from "@/lib/animate";
-
-const TABS = [
-  { id: "summary", label: "SUMMARY" },
-  { id: "experience", label: "EXPERIENCE" },
-  { id: "education", label: "EDUCATION" },
-  { id: "certs", label: "CERTS" },
-  { id: "projects", label: "PROJECTS" },
-] as const;
-
-type TabId = (typeof TABS)[number]["id"];
+import { TABS, type TabId } from "@/lib/tabs";
 
 function parseHash(hash: string): TabId | null {
   const id = hash.replace(/^#/, "");
@@ -159,60 +150,73 @@ export function TerminalShell() {
     setSelectedTab(id);
   }, []);
 
-  const minimizeShell = useCallback(() => setShellMinimized(true), []);
-  const minimizeAsk = useCallback(() => setAskMinimized(true), []);
+  type PanelKind = "shell" | "ask";
 
-  const openOrRestoreShell = useCallback(() => {
-    if (askOpen) minimizeAsk();
-    setShellClosing(false);
-    setShellMinimized(false);
-    setShellOpen(true);
-  }, [askOpen, minimizeAsk]);
+  const minimizePanel = useCallback((panel: PanelKind) => {
+    if (panel === "shell") setShellMinimized(true);
+    else setAskMinimized(true);
+  }, []);
 
-  const openOrRestoreAsk = useCallback(() => {
-    if (shellOpen) minimizeShell();
-    setAskClosing(false);
-    setAskMinimized(false);
-    setAskOpen(true);
-  }, [shellOpen, minimizeShell]);
+  const openOrRestorePanel = useCallback(
+    (panel: PanelKind) => {
+      if (panel === "shell") {
+        if (askOpen) minimizePanel("ask");
+        setShellClosing(false);
+        setShellMinimized(false);
+        setShellOpen(true);
+      } else {
+        if (shellOpen) minimizePanel("shell");
+        setAskClosing(false);
+        setAskMinimized(false);
+        setAskOpen(true);
+      }
+    },
+    [askOpen, shellOpen, minimizePanel],
+  );
 
-  const closeShell = useCallback(() => {
-    if (shellMinimized) {
+  const closePanel = useCallback(
+    (panel: PanelKind) => {
+      if (panel === "shell") {
+        if (shellMinimized) {
+          setShellOpen(false);
+          setShellMinimized(false);
+          return;
+        }
+        if (!shellClosing) setShellClosing(true);
+      } else {
+        if (askMinimized) {
+          setAskOpen(false);
+          setAskMinimized(false);
+          return;
+        }
+        if (!askClosing) setAskClosing(true);
+      }
+    },
+    [shellMinimized, askMinimized, shellClosing, askClosing],
+  );
+
+  const handlePanelExited = useCallback((panel: PanelKind) => {
+    if (panel === "shell") {
       setShellOpen(false);
-      setShellMinimized(false);
-      return;
-    }
-    if (!shellClosing) setShellClosing(true);
-  }, [shellMinimized, shellClosing]);
-
-  const handleShellExited = useCallback(() => {
-    setShellOpen(false);
-    setShellClosing(false);
-  }, []);
-
-  const closeAsk = useCallback(() => {
-    if (askMinimized) {
+      setShellClosing(false);
+    } else {
       setAskOpen(false);
-      setAskMinimized(false);
-      return;
+      setAskClosing(false);
     }
-    if (!askClosing) setAskClosing(true);
-  }, [askMinimized, askClosing]);
-
-  const handleAskExited = useCallback(() => {
-    setAskOpen(false);
-    setAskClosing(false);
   }, []);
 
-  const toggleShell = useCallback(() => {
-    if (shellClosing || !shellOpen || shellMinimized) openOrRestoreShell();
-    else minimizeShell();
-  }, [shellClosing, shellOpen, shellMinimized, openOrRestoreShell, minimizeShell]);
-
-  const toggleAsk = useCallback(() => {
-    if (askClosing || !askOpen || askMinimized) openOrRestoreAsk();
-    else minimizeAsk();
-  }, [askClosing, askOpen, askMinimized, openOrRestoreAsk, minimizeAsk]);
+  const togglePanel = useCallback(
+    (panel: PanelKind) => {
+      if (panel === "shell") {
+        if (shellClosing || !shellOpen || shellMinimized) openOrRestorePanel("shell");
+        else minimizePanel("shell");
+      } else {
+        if (askClosing || !askOpen || askMinimized) openOrRestorePanel("ask");
+        else minimizePanel("ask");
+      }
+    },
+    [shellOpen, askOpen, shellClosing, askClosing, shellMinimized, askMinimized, openOrRestorePanel, minimizePanel],
+  );
 
   const openMenu = useCallback(() => {
     setMenuClosing(false);
@@ -305,8 +309,8 @@ export function TerminalShell() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         if (menuMounted) closeMenu();
-        else if (shellOpen) closeShell();
-        else if (askOpen) closeAsk();
+        else if (shellOpen) closePanel("shell");
+        else if (askOpen) closePanel("ask");
         return;
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -320,11 +324,11 @@ export function TerminalShell() {
           target.isContentEditable);
       if (isField && !shellOpen) return;
       event.preventDefault();
-      toggleShell();
+      togglePanel("shell");
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [booted, shellOpen, askOpen, menuMounted, closeShell, closeAsk, toggleShell, closeMenu]);
+  }, [booted, shellOpen, askOpen, menuMounted, closePanel, togglePanel, closeMenu]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -585,7 +589,7 @@ export function TerminalShell() {
             <button
               type="button"
               aria-pressed={shellOpen}
-              onClick={toggleShell}
+              onClick={() => togglePanel("shell")}
               className={`pressable inline-flex min-h-11 w-[68px] items-center justify-center border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                 shellOpen
                   ? "border-accent bg-accent text-accent-foreground"
@@ -597,7 +601,7 @@ export function TerminalShell() {
             <button
               type="button"
               aria-pressed={askOpen}
-              onClick={toggleAsk}
+              onClick={() => togglePanel("ask")}
               className={`pressable inline-flex min-h-11 w-[68px] items-center justify-center border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                 askOpen
                   ? "border-accent bg-accent text-accent-foreground"
@@ -618,12 +622,12 @@ export function TerminalShell() {
           desktop={isDesktop}
           minimized={shellMinimized}
           closing={shellClosing}
-          onMinimize={minimizeShell}
-          onClose={closeShell}
-          onExited={handleShellExited}
+          onMinimize={() => minimizePanel("shell")}
+          onClose={() => closePanel("shell")}
+          onExited={() => handlePanelExited("shell")}
           onOpenTab={(id) => {
             selectTab(id);
-            closeShell();
+            closePanel("shell");
           }}
         />
       ) : null}
@@ -634,12 +638,12 @@ export function TerminalShell() {
           desktop={isDesktop}
           minimized={askMinimized}
           closing={askClosing}
-          onMinimize={minimizeAsk}
-          onClose={closeAsk}
-          onExited={handleAskExited}
+          onMinimize={() => minimizePanel("ask")}
+          onClose={() => closePanel("ask")}
+          onExited={() => handlePanelExited("ask")}
           onNavigate={(id) => {
             selectTab(id);
-            closeAsk();
+            closePanel("ask");
           }}
         />
       ) : null}
