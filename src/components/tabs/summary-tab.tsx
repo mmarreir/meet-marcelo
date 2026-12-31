@@ -55,6 +55,15 @@ export function SummaryTab() {
               <ArrowUpRight className="h-4 w-4" />
             </a>
             <a
+              href="https://huggingface.co/mmarreir"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-11 items-center gap-2 border border-border bg-muted/80 px-5 py-3 text-sm font-semibold transition-colors hover:border-accent/70"
+            >
+              Hugging Face
+              <ArrowUpRight className="h-4 w-4" />
+            </a>
+            <a
               href="/cv/marcelo-marreiros-cv-2026.pdf"
               download
               className="inline-flex min-h-11 items-center gap-2 border border-border bg-card px-5 py-3 text-sm font-semibold transition-colors hover:border-accent/70"
@@ -70,7 +79,7 @@ export function SummaryTab() {
         <div className="flex items-center justify-center lg:justify-end">
           <div className="panel relative p-2">
             <Image
-              src="https://github.com/mmarreir.png"
+              src="/mm-logo.jpg"
               alt="Marcelo Marreiros"
               width={304}
               height={304}

@@ -4,54 +4,58 @@ import { useEffect, useRef, useState } from "react";
 import { MmLogo } from "@/components/mm-logo";
 
 const BOOT_LINES = [
-  "$ mm --boot",
+  "$ npm run dev",
   "loading skills: c++ bazel grpc protobuf … ok",
+  "loading experience: alten · asml · tlantic … ok",
+  "loading education: university of minho … ok",
+  "loading ask: qwen3-0.6b, local … ok",
+  "loading projects: layer-rate nofussqr torrid … ok",
   "ready.",
 ] as const;
 const PIXEL_COLS = 40;
 const PIXEL_ROWS = 4;
 const AUTO_ENTER_MS = 5000;
+const LINE_PAUSE_MS = 220;
+const LETTER_DELAY_MS = 20;
+const SPACE_DELAY_MS = 12;
+const PUNCTUATION_DELAY_MS = 160;
+const MIDDLE_DOT_DELAY_MS = 60;
+const COLON_DELAY_MS = 40;
 
-// Accelerating tick ladder (ms from mount), one column per tick: ignition
-// 110 ms, build 84 ms, surge 65 ms, burst 52 ms, with 150 ms breaths at
-// the 20% and 55% milestones. Total fill: ~3,189 ms. Lines appear at the
-// milestones (col 1, col 9, col 23). Shape follows
-// docs/superpowers/research/2026-12-28-satisfying-progress-animation.md,
-// scaled slower so the boot can actually be read.
-const TICK_SCHEDULE: number[] = (() => {
-  const times: number[] = [0];
-  let t = 0;
-  for (let i = 0; i < 7; i++) {
-    t += 110;
-    times.push(t);
-  }
-  t += 150;
-  times.push(t);
-  for (let i = 0; i < 13; i++) {
-    t += 84;
-    times.push(t);
-  }
-  t += 150;
-  times.push(t);
-  for (let i = 0; i < 11; i++) {
-    t += 65;
-    times.push(t);
-  }
-  for (let i = 0; i < 6; i++) {
-    t += 52;
-    times.push(t);
-  }
-  return times;
-})();
+function charDelayMs(char: string): number {
+  if (char === " ") return SPACE_DELAY_MS;
+  if (char === "." || char === "…") return PUNCTUATION_DELAY_MS;
+  if (char === "·") return MIDDLE_DOT_DELAY_MS;
+  if (char === ":") return COLON_DELAY_MS;
+  return LETTER_DELAY_MS;
+}
+
+function buildCharAppearTimesMs(): number[] {
+  const appearTimesMs: number[] = [];
+  let elapsedMs = 0;
+  BOOT_LINES.forEach((line, lineIndex) => {
+    if (lineIndex > 0) elapsedMs += LINE_PAUSE_MS;
+    for (const char of line) {
+      elapsedMs += charDelayMs(char);
+      appearTimesMs.push(elapsedMs);
+    }
+  });
+  return appearTimesMs;
+}
+
+const CHAR_APPEAR_TIMES_MS = buildCharAppearTimesMs();
 
 export function Bootloader({ onEnter }: { onEnter: () => void }) {
-  const [columnsFilled, setColumnsFilled] = useState(0);
+  const [typedCount, setTypedCount] = useState(0);
   const [showEnter, setShowEnter] = useState(false);
   const enteredRef = useRef(false);
   const onEnterRef = useRef(onEnter);
   const enterRef = useRef<() => void>(() => {});
   const enterButtonRef = useRef<HTMLButtonElement>(null);
-  const linesShown = columnsFilled >= 23 ? 3 : columnsFilled >= 9 ? 2 : columnsFilled >= 1 ? 1 : 0;
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const typedFraction = typedCount / CHAR_APPEAR_TIMES_MS.length;
+  const filledPixelColumns =
+    typedCount >= CHAR_APPEAR_TIMES_MS.length ? PIXEL_COLS : Math.floor(typedFraction * PIXEL_COLS);
 
   useEffect(() => {
     onEnterRef.current = onEnter;
@@ -62,6 +66,13 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
       enterButtonRef.current?.focus({ preventScroll: true });
     }
   }, [showEnter]);
+
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }, [typedCount]);
 
   useEffect(() => {
     let frame: number | undefined;
@@ -101,7 +112,7 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const reduced = setTimeout(() => {
-        setColumnsFilled(PIXEL_COLS);
+        setTypedCount(CHAR_APPEAR_TIMES_MS.length);
         setShowEnter(true);
         scheduleAutoEnter();
       }, 0);
@@ -114,12 +125,12 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
       const tick = (now: number) => {
         if (startTime === undefined) startTime = now;
         const elapsed = now - startTime;
-        let filled = 0;
-        while (filled < TICK_SCHEDULE.length && TICK_SCHEDULE[filled] <= elapsed) {
-          filled += 1;
+        let typed = 0;
+        while (typed < CHAR_APPEAR_TIMES_MS.length && CHAR_APPEAR_TIMES_MS[typed] <= elapsed) {
+          typed += 1;
         }
-        if (filled > 0) setColumnsFilled(filled);
-        if (filled >= PIXEL_COLS) {
+        if (typed > 0) setTypedCount(typed);
+        if (typed >= CHAR_APPEAR_TIMES_MS.length) {
           setShowEnter(true);
           scheduleAutoEnter();
           return;
@@ -169,10 +180,22 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
             <MmLogo animated className="mm-glitch-slice h-auto w-[min(78vw,460px)]" />
           </div>
         </div>
-        <div className="flex min-h-[5rem] w-full flex-col gap-1 text-left text-sm leading-6">
-          {BOOT_LINES.slice(0, linesShown).map((line) => (
-            <p key={line}>{line}</p>
-          ))}
+        <div
+          ref={scrollContainerRef}
+          className="flex h-[6.75rem] w-full flex-col gap-1 overflow-hidden text-left text-sm leading-6"
+        >
+          <span className="sr-only">{BOOT_LINES.join("\n")}</span>
+          {BOOT_LINES.reduce<{ offset: number; nodes: React.ReactNode[] }>(
+            (acc, line) => {
+              const visible = Math.max(0, Math.min(line.length, typedCount - acc.offset));
+              const nodes =
+                visible === 0
+                  ? acc.nodes
+                  : [...acc.nodes, <p key={line} aria-hidden="true" className="shrink-0">{line.slice(0, visible)}</p>];
+              return { offset: acc.offset + line.length, nodes };
+            },
+            { offset: 0, nodes: [] },
+          ).nodes}
         </div>
         <div
           aria-hidden="true"
@@ -181,9 +204,9 @@ export function Bootloader({ onEnter }: { onEnter: () => void }) {
         >
           {Array.from({ length: PIXEL_ROWS * PIXEL_COLS }, (_, index) => {
             const col = index % PIXEL_COLS;
-            const filled = col < columnsFilled;
+            const filled = col < filledPixelColumns;
             const leading =
-              filled && col === columnsFilled - 1 && columnsFilled < PIXEL_COLS;
+              filled && col === filledPixelColumns - 1 && filledPixelColumns < PIXEL_COLS;
             return (
               <div
                 key={index}

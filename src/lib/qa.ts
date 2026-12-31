@@ -31,7 +31,7 @@ export const QA: QaEntry[] = [
     q: "Which model powers Ask?",
     keywords: ["qwen", "which model", "what model", "powered by", "llm", "ai model", "local model", "gpt", "chatbot", "ask model", "are you ai", "is this ai"],
     answer:
-      "Ask runs Qwen2.5-0.5B-Instruct locally in your browser, no server and no API keys. Matched questions answer instantly from the Q&A set. Anything else is generated on your device, so a small model can still get things wrong. For the real version of everything, check the CV or LinkedIn.",
+      "Ask runs Qwen3-0.6B locally in your browser, no server and no API keys. Matched questions answer instantly from the Q&A set. Anything else is generated on your device, so a small model can still get things wrong. For the real version of everything, check the CV or LinkedIn.",
     tab: "summary",
   },
   {
@@ -196,6 +196,27 @@ export const QA: QaEntry[] = [
     tab: "experience",
   },
   {
+    q: "Did he use AI tools at work?",
+    keywords: [
+      "copilot",
+      "agentic",
+      "ai tools",
+      "vscode",
+      "vs code",
+      "qt creator",
+      "code editor",
+      "agentic workflows",
+      "microsoft copilot",
+      "did he use ai",
+      "has he used copilot",
+      "ai at work",
+      "knowledge transfer",
+    ],
+    answer:
+      "Yes. At Tlantic he advocated for moving the team from Qt Creator to VS Code and ran knowledge-transfer sessions on the new setup. Most of the team now uses VS Code. During the modularization work, he piloted agentic development workflows with two colleagues, a three-person pilot starting with Microsoft Copilot in VS Code.",
+    tab: "experience",
+  },
+  {
     q: "What tooling have you built?",
     keywords: ["tooling", "static analysis", "formatting", "diagnostics", "developer tooling", "internal tools"],
     answer:
@@ -351,7 +372,7 @@ export const QA: QaEntry[] = [
   },
   {
     q: "Are you a backend engineer?",
-    keywords: ["backend", "back end", "backend engineer", "server"],
+    keywords: ["backend", "back end", "backend engineer"],
     answer:
       "He is a software engineer focused on backend integration, build systems, and tooling in large-scale C++ environments, using gRPC and Protobuf across modular components. Backend is fair to call it, with build systems as the headline.",
     tab: "summary",
@@ -458,7 +479,9 @@ function normalizePhrase(value: string): string {
   return value.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
-const GREETING_TOKENS = new Set([
+const GREETING_ENTRY_Q = "Hi!";
+const GREETING_ONLY_TRIGGER_TOKENS = new Set(["hi", "hello", "hey", "sup", "yo", "hiya", "greetings"]);
+const GREETING_ONLY_ALLOWED_TOKENS = new Set([
   "hi",
   "hello",
   "hey",
@@ -473,56 +496,71 @@ const GREETING_TOKENS = new Set([
   "there",
   "marcelo",
 ]);
+const PHRASE_MATCH_SCORE = 4;
+const KEYWORD_TOKEN_MATCH_SCORE = 1;
+const QUESTION_TOKEN_MATCH_SCORE = 0.5;
+const MIN_KEYWORD_TOKEN_LENGTH = 3;
+const MIN_KEYWORD_HITS = 2;
+
+function qualifiesForRetrieval(phraseMatched: boolean, keywordHits: number): boolean {
+  return phraseMatched || keywordHits >= MIN_KEYWORD_HITS;
+}
+
+function matchGreetingOnly(normalizedQuery: string): QaEntry | null {
+  const rawTokens = normalizedQuery.split(/[^a-z0-9]+/).filter(Boolean);
+  if (
+    rawTokens.length > 0 &&
+    rawTokens.some((token) => GREETING_ONLY_TRIGGER_TOKENS.has(token)) &&
+    rawTokens.every((token) => GREETING_ONLY_ALLOWED_TOKENS.has(token))
+  ) {
+    return QA.find((entry) => entry.q === GREETING_ENTRY_Q) ?? null;
+  }
+  return null;
+}
 
 export function matchQa(query: string): QaEntry | null {
   const normalizedQuery = normalizePhrase(query);
   if (!normalizedQuery) return null;
-  // Greeting-only messages (hi / hello / sup / yo, optionally with "Marcelo"
-  // or "good morning") are smalltalk: answer from retrieval, never generate.
-  const rawTokens = normalizedQuery.split(/[^a-z0-9]+/).filter(Boolean);
-  if (
-    rawTokens.length > 0 &&
-    rawTokens.some((token) => ["hi", "hello", "hey", "sup", "yo", "hiya", "greetings"].includes(token)) &&
-    rawTokens.every((token) => GREETING_TOKENS.has(token))
-  ) {
-    const greeting = QA.find((entry) => entry.q === "Hi!");
-    if (greeting) return greeting;
-  }
+  const greeting = matchGreetingOnly(normalizedQuery);
+  if (greeting) return greeting;
   const queryTokens = new Set(tokenize(query));
   if (queryTokens.size === 0) return null;
 
   let best: QaEntry | null = null;
   let bestScore = 0;
+  let bestQualifiesForRetrieval = false;
 
   for (const entry of QA) {
-    // Greetings are handled above; short keywords like "hi"/"yo" would
-    // otherwise substring-match inside ordinary words ("this", ...).
-    if (entry.q === "Hi!") continue;
+    if (entry.q === GREETING_ENTRY_Q) continue;
     let score = 0;
+    let phraseMatched = false;
+    let keywordHits = 0;
     const keywordTokens = new Set<string>();
     for (const keyword of entry.keywords) {
       const phrase = normalizePhrase(keyword);
       if (new RegExp(`\\b${phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(normalizedQuery)) {
-        score += 4;
+        score += PHRASE_MATCH_SCORE;
+        phraseMatched = true;
       }
       for (const token of tokenize(keyword)) {
-        if (token.length >= 3) keywordTokens.add(token);
+        if (token.length >= MIN_KEYWORD_TOKEN_LENGTH) keywordTokens.add(token);
       }
     }
     for (const token of keywordTokens) {
-      if (queryTokens.has(token)) score += 1;
+      if (queryTokens.has(token)) {
+        score += KEYWORD_TOKEN_MATCH_SCORE;
+        keywordHits += 1;
+      }
     }
     for (const token of tokenize(entry.q)) {
-      if (queryTokens.has(token)) score += 0.5;
+      if (queryTokens.has(token)) score += QUESTION_TOKEN_MATCH_SCORE;
     }
     if (score > bestScore) {
       bestScore = score;
       best = entry;
+      bestQualifiesForRetrieval = qualifiesForRetrieval(phraseMatched, keywordHits);
     }
   }
 
-  // Require a phrase match (4) or two token hits (2): a single token like
-  // "work" is too weak to answer from, and should go to generation with
-  // context instead of producing a wrong retrieval answer.
-  return bestScore < 2 ? null : best;
+  return best && bestQualifiesForRetrieval ? best : null;
 }

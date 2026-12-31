@@ -3,6 +3,8 @@
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { MmLogo } from "@/components/mm-logo";
+import { TabIcon } from "@/components/tab-icon";
+import { TAB_ICON_RASTERS } from "@/lib/icon-rasters";
 
 const GLYPHS = "0123456789abcdef<>/{}$#";
 const GLYPH_COUNT = 150;
@@ -42,7 +44,13 @@ function drawGlyphs(ctx: CanvasRenderingContext2D, glyphs: Glyph[]) {
   }
 }
 
-export function PhosphorBackground({ active }: { active: boolean }) {
+export function PhosphorBackground({
+  active,
+  tab,
+}: {
+  active: boolean;
+  tab: "summary" | "experience" | "education" | "certs" | "projects";
+}) {
   const gridRef = useRef<HTMLDivElement>(null);
   const rainRef = useRef<HTMLDivElement>(null);
   const markRef = useRef<HTMLDivElement>(null);
@@ -172,7 +180,30 @@ export function PhosphorBackground({ active }: { active: boolean }) {
         className="absolute inset-0 flex items-center justify-end pr-4 sm:pr-10"
         style={{ filter: "brightness(1.15) saturate(1.1)" }}
       >
-        <MmLogo className="h-auto w-[min(60vw,500px)] opacity-40" />
+        <style>{`
+          @keyframes phosphor-mark-in {
+            from { opacity: 0; }
+            to { opacity: 1; }
+          }
+          .phosphor-mark-in {
+            animation: phosphor-mark-in 300ms ease-out both;
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .phosphor-mark-in {
+              animation: none;
+            }
+          }
+        `}</style>
+        <div key={tab} className="phosphor-mark-in">
+          {tab === "summary" ? (
+            <MmLogo className="h-auto w-[min(60vw,500px)] opacity-40" />
+          ) : (
+            <TabIcon
+              raster={TAB_ICON_RASTERS[tab]}
+              className="h-auto w-[min(60vw,500px)] opacity-40"
+            />
+          )}
+        </div>
       </div>
     </div>
   );

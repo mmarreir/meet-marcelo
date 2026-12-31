@@ -24,9 +24,10 @@ const nextConfig: NextConfig = {
       "img-src 'self' data: blob: https://github.com",
       "font-src 'self' data:",
       "style-src 'self' 'unsafe-inline'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-      "connect-src 'self'",
-      "frame-src 'self' https://www.youtube.com https://youtube.com",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net",
+      "worker-src 'self' blob:",
+      "connect-src 'self' https://huggingface.co https://cdn-lfs.huggingface.co https://cdn-lfs-us-1.huggingface.co https://cdn-lfs-eu-1.huggingface.co https://cdn-lfs-ap-1.huggingface.co https://cdn.jsdelivr.net",
+      "frame-src 'self' https://www.youtube-nocookie.com",
       "object-src 'none'",
       "upgrade-insecure-requests",
     ].join("; ");

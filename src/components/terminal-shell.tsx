@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { AskPanel, loadAskModel } from "@/components/ask-panel";
+import { AskPanel } from "@/components/ask-panel";
 import { Bootloader } from "@/components/bootloader";
 import { EasterEggTerminal } from "@/components/easter-egg-terminal";
 import { PanelEntrance } from "@/components/panel-entrance";
@@ -18,7 +18,9 @@ import { EducationTab } from "@/components/tabs/education-tab";
 import { ExperienceTab } from "@/components/tabs/experience-tab";
 import { ProjectsTab } from "@/components/tabs/projects-tab";
 import { SummaryTab } from "@/components/tabs/summary-tab";
-import { animatePanelIn, animatePanelOut, animateTabIndicator } from "@/lib/animate";
+import Image from "next/image";
+import { ArrowUpRight, Check, Link2, Share2 } from "lucide-react";
+import { animateTabIndicator } from "@/lib/animate";
 
 const TABS = [
   { id: "summary", label: "SUMMARY" },
@@ -58,6 +60,16 @@ function getHashTab(): TabId {
 }
 
 const DESKTOP_QUERY = "(min-width: 768px)";
+const SM_AND_UP_QUERY = "(min-width: 640px)";
+const MENU_ENTER_FALLBACK_MS = 60;
+const MENU_CLOSE_DURATION_MS = 200;
+
+function scrollTabIntoView(tablist: HTMLDivElement, tab: HTMLAnchorElement) {
+  const tabLeft = tab.offsetLeft;
+  const tabRight = tabLeft + tab.offsetWidth;
+  if (tabLeft < tablist.scrollLeft) tablist.scrollLeft = tabLeft;
+  else if (tabRight > tablist.scrollLeft + tablist.clientWidth) tablist.scrollLeft = tabRight - tablist.clientWidth;
+}
 
 function subscribeToDesktop(callback: () => void) {
   const mediaQuery = window.matchMedia(DESKTOP_QUERY);
@@ -76,16 +88,56 @@ export function TerminalShell() {
   const [selectedTab, setSelectedTab] = useState<TabId | null>(null);
   const [booted, setBooted] = useState(false);
   const [shellOpen, setShellOpen] = useState(false);
-  const [askOpen, setAskOpen] = useState(false);
+  const [shellClosing, setShellClosing] = useState(false);
   const [shellMinimized, setShellMinimized] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
+  const [askClosing, setAskClosing] = useState(false);
   const [askMinimized, setAskMinimized] = useState(false);
+  const [menuMounted, setMenuMounted] = useState(false);
+  const [menuClosing, setMenuClosing] = useState(false);
+  const [menuEntered, setMenuEntered] = useState(false);
   const [clock, setClock] = useState("");
+  const [linkFeedback, setLinkFeedback] = useState<"copy" | "share" | null>(null);
+  const linkFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flashLinkFeedback = useCallback((kind: "copy" | "share") => {
+    setLinkFeedback(kind);
+    if (linkFeedbackTimer.current) clearTimeout(linkFeedbackTimer.current);
+    linkFeedbackTimer.current = setTimeout(() => setLinkFeedback(null), 1600);
+  }, []);
+
+  const shareSiteLink = useCallback(async () => {
+    const shareData = { title: "Marcelo Marreiros", url: window.location.href };
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share(shareData);
+      } catch (dismissedShareSheet) {
+        void dismissedShareSheet;
+      }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(shareData.url);
+      flashLinkFeedback("share");
+    } catch (unavailableShareDestination) {
+      void unavailableShareDestination;
+    }
+  }, [flashLinkFeedback]);
+
+  const copySiteLink = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      flashLinkFeedback("copy");
+    } catch (clipboardUnavailable) {
+      void clipboardUnavailable;
+      await shareSiteLink();
+    }
+  }, [flashLinkFeedback, shareSiteLink]);
   const activeTab = selectedTab ?? hashTab;
-  const panelRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Array<HTMLAnchorElement | null>>([]);
+  const tablistRef = useRef<HTMLDivElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
   const activeTabRef = useRef<TabId>("summary");
-  const initialPanelInRef = useRef(false);
 
   const selectTab = useCallback((id: TabId, options?: { focus?: boolean; push?: boolean }) => {
     const previous = activeTabRef.current;
@@ -104,81 +156,102 @@ export function TerminalShell() {
       const index = TABS.findIndex((tab) => tab.id === id);
       tabRefs.current[index]?.focus();
     }
-    if (!panelRef.current) {
-      setSelectedTab(id);
-      return;
-    }
-    animatePanelOut(panelRef.current, () => { setSelectedTab(id); requestAnimationFrame(() => panelRef.current && animatePanelIn(panelRef.current)); });
+    setSelectedTab(id);
   }, []);
 
-  const [askUnread, setAskUnread] = useState(0);
-  const askMinimizedRef = useRef(false);
+  const minimizeShell = useCallback(() => setShellMinimized(true), []);
+  const minimizeAsk = useCallback(() => setAskMinimized(true), []);
 
-  useEffect(() => {
-    askMinimizedRef.current = askMinimized;
-  }, [askMinimized]);
-
-  // Only one panel expanded at a time. Opening a panel expands it and
-  // minimizes (keeps mounted) the other, so both can sit as tabs.
-  // Closing unmounts.
-  const openShell = useCallback(() => {
-    if (askOpen && !askMinimized) setAskMinimized(true);
+  const openOrRestoreShell = useCallback(() => {
+    if (askOpen) minimizeAsk();
+    setShellClosing(false);
     setShellMinimized(false);
     setShellOpen(true);
-  }, [askOpen, askMinimized]);
+  }, [askOpen, minimizeAsk]);
 
-  const openAsk = useCallback(() => {
-    if (shellOpen && !shellMinimized) setShellMinimized(true);
+  const openOrRestoreAsk = useCallback(() => {
+    if (shellOpen) minimizeShell();
+    setAskClosing(false);
     setAskMinimized(false);
-    setAskUnread(0);
     setAskOpen(true);
-  }, [shellOpen, shellMinimized]);
+  }, [shellOpen, minimizeShell]);
 
   const closeShell = useCallback(() => {
+    if (shellMinimized) {
+      setShellOpen(false);
+      setShellMinimized(false);
+      return;
+    }
+    if (!shellClosing) setShellClosing(true);
+  }, [shellMinimized, shellClosing]);
+
+  const handleShellExited = useCallback(() => {
     setShellOpen(false);
-    setShellMinimized(false);
+    setShellClosing(false);
   }, []);
 
   const closeAsk = useCallback(() => {
+    if (askMinimized) {
+      setAskOpen(false);
+      setAskMinimized(false);
+      return;
+    }
+    if (!askClosing) setAskClosing(true);
+  }, [askMinimized, askClosing]);
+
+  const handleAskExited = useCallback(() => {
     setAskOpen(false);
-    setAskMinimized(false);
+    setAskClosing(false);
   }, []);
 
   const toggleShell = useCallback(() => {
-    if (shellMinimized || !shellOpen) openShell();
-    else setShellMinimized(true);
-  }, [shellMinimized, shellOpen, openShell]);
+    if (shellClosing || !shellOpen || shellMinimized) openOrRestoreShell();
+    else minimizeShell();
+  }, [shellClosing, shellOpen, shellMinimized, openOrRestoreShell, minimizeShell]);
 
   const toggleAsk = useCallback(() => {
-    if (askMinimized || !askOpen) openAsk();
-    else setAskMinimized(true);
-  }, [askMinimized, askOpen, openAsk]);
+    if (askClosing || !askOpen || askMinimized) openOrRestoreAsk();
+    else minimizeAsk();
+  }, [askClosing, askOpen, askMinimized, openOrRestoreAsk, minimizeAsk]);
+
+  const openMenu = useCallback(() => {
+    setMenuClosing(false);
+    setMenuEntered(false);
+    setMenuMounted(true);
+  }, []);
+
+  const closeMenu = useCallback(() => {
+    if (!menuMounted) return;
+    setMenuEntered(false);
+    setMenuClosing(true);
+    setTimeout(() => {
+      setMenuMounted(false);
+      setMenuClosing(false);
+    }, MENU_CLOSE_DURATION_MS);
+  }, [menuMounted]);
+
+  useEffect(() => {
+    if (!menuMounted) return;
+    const menuEnterFrame = requestAnimationFrame(() => setMenuEntered(true));
+    const menuEnterFallbackTimer = setTimeout(() => setMenuEntered(true), MENU_ENTER_FALLBACK_MS);
+    return () => {
+      cancelAnimationFrame(menuEnterFrame);
+      clearTimeout(menuEnterFallbackTimer);
+    };
+  }, [menuMounted]);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia(SM_AND_UP_QUERY);
+    const handleViewportReachingSm = () => {
+      if (mediaQuery.matches) closeMenu();
+    };
+    mediaQuery.addEventListener("change", handleViewportReachingSm);
+    return () => mediaQuery.removeEventListener("change", handleViewportReachingSm);
+  }, [closeMenu]);
 
   useEffect(() => {
     activeTabRef.current = activeTab;
   }, [activeTab]);
-
-  useEffect(() => {
-    if (initialPanelInRef.current) return;
-    initialPanelInRef.current = true;
-    if (panelRef.current) animatePanelIn(panelRef.current);
-  }, []);
-
-  // Warm the Ask model once the user is inside the site, so it is READY
-  // by the time they open ASK. Idle-scheduled: never blocks the boot.
-  useEffect(() => {
-    if (!booted) return;
-    const idleWindow = window as Window & {
-      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
-      cancelIdleCallback?: (handle: number) => void;
-    };
-    if (typeof idleWindow.requestIdleCallback === "function") {
-      const handle = idleWindow.requestIdleCallback(loadAskModel, { timeout: 3000 });
-      return () => idleWindow.cancelIdleCallback?.(handle);
-    }
-    const timeout = setTimeout(loadAskModel, 2000);
-    return () => clearTimeout(timeout);
-  }, [booted]);
 
   useEffect(() => {
     const moveIndicator = () => {
@@ -188,6 +261,9 @@ export function TerminalShell() {
       if (indicator && target) animateTabIndicator(indicator, target);
     };
     moveIndicator();
+    const list = tablistRef.current;
+    const target = tabRefs.current[TABS.findIndex((tab) => tab.id === activeTab)];
+    if (list && target) scrollTabIntoView(list, target);
     window.addEventListener("resize", moveIndicator);
     return () => window.removeEventListener("resize", moveIndicator);
   }, [activeTab]);
@@ -215,17 +291,21 @@ export function TerminalShell() {
         return;
       }
       const tab = TABS[Number(event.key) - 1];
-      if (tab) selectTab(tab.id);
+      if (tab) {
+        selectTab(tab.id);
+        if (menuMounted) closeMenu();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [booted, selectTab]);
+  }, [booted, selectTab, menuMounted, closeMenu]);
 
   useEffect(() => {
     if (!booted) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        if (shellOpen) closeShell();
+        if (menuMounted) closeMenu();
+        else if (shellOpen) closeShell();
         else if (askOpen) closeAsk();
         return;
       }
@@ -240,17 +320,11 @@ export function TerminalShell() {
           target.isContentEditable);
       if (isField && !shellOpen) return;
       event.preventDefault();
-      // Backtick restores a minimized SHELL, minimizes an expanded one,
-      // and opens (and expands) it otherwise.
-      if (shellMinimized || !shellOpen) {
-        openShell();
-      } else {
-        setShellMinimized(true);
-      }
+      toggleShell();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [booted, shellOpen, askOpen, shellMinimized, closeShell, closeAsk, openShell]);
+  }, [booted, shellOpen, askOpen, menuMounted, closeShell, closeAsk, toggleShell, closeMenu]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -303,18 +377,13 @@ export function TerminalShell() {
       <ProjectsTab />
     );
 
+  const mobilePanelOpen = !isDesktop && !shellMinimized && !askMinimized && (shellOpen || askOpen);
+  const bezelInert = mounted && (!booted || mobilePanelOpen);
+
   return (
     <>
-      <div
-        className="bezel relative flex h-[100dvh] flex-col overflow-hidden"
-        // Desktop side panels are non-modal: the page stays usable.
-        // Mobile modals (and pre-boot) still inert the bezel.
-        inert={
-          mounted &&
-          (!booted || (!isDesktop && !shellMinimized && !askMinimized && (shellOpen || askOpen)))
-        }
-      >
-        <PhosphorBackground active={booted && activeTab === "summary"} />
+      <div className="bezel relative flex h-[100dvh] flex-col overflow-hidden" inert={bezelInert}>
+        <PhosphorBackground active={booted} tab={activeTab} />
         <div aria-hidden="true" className="vignette" />
         <div aria-hidden="true" className="crt-flicker" />
 
@@ -330,20 +399,34 @@ export function TerminalShell() {
         </a>
 
         <header className="relative z-10 flex min-h-11 items-center gap-3 border-b border-border bg-[hsl(var(--background)/0.85)] px-4 py-2 sm:px-6">
-          <span
-            aria-hidden="true"
-            className="mono shrink-0 text-xl font-bold leading-none text-accent"
-            style={{ textShadow: "0 0 8px hsl(32 100% 50% / 0.8), 0 0 24px hsl(30 100% 45% / 0.45)" }}
+          <Image src="/mm-logo.jpg" alt="Marcelo Marreiros" width={28} height={28} priority className="h-7 w-7 shrink-0 object-cover" />
+          <h1 className="mono absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center text-xs leading-snug tracking-[0.2em] text-accent sm:static sm:translate-x-0 sm:translate-y-0 sm:text-left sm:text-sm">
+            <span className="block sm:inline">MARCELO MARREIROS</span>{" "}
+            <span className="block sm:inline">
+              <span className="hidden sm:inline">{"// "}</span>SOFTWARE ENGINEER
+            </span>
+          </h1>
+          <button
+            type="button"
+            onClick={openMenu}
+            aria-expanded={menuMounted}
+            aria-controls="mobile-nav"
+            aria-label="Open navigation menu"
+            className="pressable ml-auto inline-flex min-h-11 shrink-0 items-center gap-2 border border-border px-3 text-xs tracking-wider text-muted-foreground transition-colors hover:border-accent/70 hover:text-accent sm:hidden"
           >
-            MM
-          </span>
-          <h1 className="mono text-xs tracking-[0.2em] text-accent sm:text-sm">MARCELO // SOFTWARE ENGINEER</h1>
+            <span aria-hidden="true" className="flex flex-col gap-1">
+              <span className="block h-px w-4 bg-current" />
+              <span className="block h-px w-4 bg-current" />
+              <span className="block h-px w-4 bg-current" />
+            </span>
+          </button>
         </header>
 
         <div
+          ref={tablistRef}
           role="tablist"
           aria-label="Portfolio sections"
-          className="relative z-10 flex overflow-x-auto border-b border-border bg-[hsl(var(--background)/0.85)]"
+          className="relative z-10 hidden overflow-x-auto border-b border-border bg-[hsl(var(--background)/0.85)] sm:flex"
           onKeyDown={onTabListKeyDown}
         >
           {TABS.map((tab, index) => {
@@ -382,8 +465,73 @@ export function TerminalShell() {
           />
         </div>
 
+        {menuMounted ? (
+          <>
+            <div
+              aria-hidden="true"
+              onClick={closeMenu}
+              className="fixed inset-0 z-40 bg-black/70 transition-opacity duration-300 sm:hidden"
+              style={{ opacity: menuEntered && !menuClosing ? 1 : 0 }}
+            />
+            <aside
+              id="mobile-nav"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Section navigation"
+              className="fixed bottom-0 right-0 top-0 z-50 flex w-[min(320px,85vw)] flex-col border-l border-border bg-[hsl(var(--background))] p-4 sm:hidden"
+              style={{
+                transform: menuClosing || !menuEntered ? "translateX(100%)" : "translateX(0)",
+                transition: menuClosing
+                  ? "transform 200ms cubic-bezier(0.3, 0, 0.8, 0.15)"
+                  : "transform 300ms cubic-bezier(0.05, 0.7, 0.1, 1)",
+              }}
+            >
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <p className="mono text-xs uppercase tracking-[0.2em] text-accent">NAV</p>
+                <button
+                  type="button"
+                  onClick={closeMenu}
+                  aria-label="Close navigation menu"
+                  className="pressable inline-flex min-h-11 min-w-11 items-center justify-center border border-border text-lg leading-none text-muted-foreground transition-colors hover:border-accent/70 hover:text-accent"
+                >
+                  ×
+                </button>
+              </div>
+              <nav aria-label="Sections" className="flex flex-col gap-2">
+                {TABS.map((tab, index) => {
+                  const isActive = tab.id === activeTab;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        selectTab(tab.id);
+                        closeMenu();
+                      }}
+                      aria-current={isActive ? "page" : undefined}
+                      className={`pressable flex min-h-12 items-center justify-between gap-3 border px-4 py-3 text-left text-xs tracking-wider transition-colors ${
+                        isActive
+                          ? "border-accent bg-accent text-accent-foreground"
+                          : "border-border text-muted-foreground hover:border-accent/70 hover:text-accent"
+                      }`}
+                    >
+                      <span>
+                        [{index + 1}] {tab.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </aside>
+          </>
+        ) : null}
+
         <main
-          className={`relative z-10 min-h-0 flex-1 overflow-hidden transition-[margin] duration-300 ease-out ${
+          className={`relative z-10 min-h-0 flex-1 overflow-hidden transition-[margin] ${
+            shellClosing || askClosing
+              ? "duration-200 ease-[cubic-bezier(0.3,0,0.8,0.15)]"
+              : "duration-300 ease-[cubic-bezier(0.05,0.7,0.1,1)]"
+          } ${
             isDesktop && ((shellOpen && !shellMinimized) || (askOpen && !askMinimized)) ? "md:mr-[432px]" : ""
           }`}
         >
@@ -395,7 +543,6 @@ export function TerminalShell() {
             className="h-full overflow-y-auto px-4 py-4 sm:px-6 sm:py-6"
           >
             <div
-              ref={panelRef}
               className={`panel mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8 ${activeTab === "summary" ? "bg-[hsl(var(--card)/0.18)]" : ""}`}
             >
               <PanelEntrance key={activeTab}>{activeContent}</PanelEntrance>
@@ -404,52 +551,64 @@ export function TerminalShell() {
         </main>
 
         <footer className="relative z-10 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 border-t border-border bg-[hsl(var(--background)/0.9)] px-4 py-2 text-xs sm:px-6">
-          <span className="text-green-400">SYS: ONLINE</span>
+          <a
+            href="https://github.com/mmarreir/meet-marcelo"
+            target="_blank"
+            rel="noreferrer"
+            className="mono inline-flex min-h-11 items-center gap-1 text-accent transition-colors hover:text-foreground"
+          >
+            meet-marcelo repo
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </a>
           <span className="hidden sm:inline">HOST: meet-marcelo.vercel.app</span>
-          <span className="hidden sm:flex items-center gap-1" role="group" aria-label="Keyboard navigation">
-            <span className="mr-1">KEYS</span>
-            {TABS.map((tab, index) => (
-              <button
-                key={tab.id}
-                type="button"
-                aria-label={`Go to ${tab.label.charAt(0) + tab.label.slice(1).toLowerCase()}`}
-                aria-current={tab.id === activeTab ? "true" : undefined}
-                onClick={() => selectTab(tab.id)}
-                className={`pressable inline-flex min-h-11 min-w-11 items-center justify-center border px-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
-                  tab.id === activeTab
-                    ? "border-accent bg-accent text-accent-foreground"
-                    : "hoverable border-border text-muted-foreground hover:border-accent/70 hover:text-accent"
-                }`}
-              >
-                {index + 1}
-              </button>
-            ))}
+          <span className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => void copySiteLink()}
+              aria-label={linkFeedback === "copy" ? "Link copied" : "Copy link to this site"}
+              title="Copy link"
+              className="pressable inline-flex min-h-11 min-w-11 items-center justify-center border border-border text-muted-foreground transition-colors hover:border-accent/70 hover:text-accent"
+            >
+              {linkFeedback === "copy" ? <Check className="h-4 w-4 text-accent" /> : <Link2 className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => void shareSiteLink()}
+              aria-label="Share this site"
+              title="Share"
+              className="pressable inline-flex min-h-11 min-w-11 items-center justify-center border border-border text-muted-foreground transition-colors hover:border-accent/70 hover:text-accent"
+            >
+              {linkFeedback === "share" ? <Check className="h-4 w-4 text-accent" /> : <Share2 className="h-4 w-4" />}
+            </button>
           </span>
-          <button
-            type="button"
-            aria-pressed={shellOpen}
-            onClick={toggleShell}
-            className={`pressable inline-flex min-h-11 items-center border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
-              shellOpen
-                ? "border-accent bg-accent text-accent-foreground"
-                : "hoverable border-border text-muted-foreground hover:border-accent/70 hover:text-accent"
-            }`}
-          >
-            SHELL
-          </button>
-          <button
-            type="button"
-            aria-pressed={askOpen}
-            onClick={toggleAsk}
-            className={`pressable inline-flex min-h-11 items-center border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
-              askOpen
-                ? "border-accent bg-accent text-accent-foreground"
-                : "hoverable border-border text-muted-foreground hover:border-accent/70 hover:text-accent"
-            }`}
-          >
-            ASK
-          </button>
-          <span className="ml-auto tabular-nums">{clock}</span>
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={shellOpen}
+              onClick={toggleShell}
+              className={`pressable inline-flex min-h-11 w-[68px] items-center justify-center border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                shellOpen
+                  ? "border-accent bg-accent text-accent-foreground"
+                  : "hoverable border-border text-muted-foreground hover:border-accent/70 hover:text-accent"
+              }`}
+            >
+              SHELL
+            </button>
+            <button
+              type="button"
+              aria-pressed={askOpen}
+              onClick={toggleAsk}
+              className={`pressable inline-flex min-h-11 w-[68px] items-center justify-center border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                askOpen
+                  ? "border-accent bg-accent text-accent-foreground"
+                  : "hoverable border-border text-muted-foreground hover:border-accent/70 hover:text-accent"
+              }`}
+            >
+              ASK
+            </button>
+            <span aria-hidden="true" className="ml-2 h-6 w-px bg-border" />
+            <span className="tabular-nums">{clock}</span>
+          </div>
         </footer>
       </div>
 
@@ -458,10 +617,10 @@ export function TerminalShell() {
           open
           desktop={isDesktop}
           minimized={shellMinimized}
-          otherOpen={askOpen && !askMinimized}
-          onMinimize={() => setShellMinimized(true)}
-          onRestore={openShell}
+          closing={shellClosing}
+          onMinimize={minimizeShell}
           onClose={closeShell}
+          onExited={handleShellExited}
           onOpenTab={(id) => {
             selectTab(id);
             closeShell();
@@ -474,14 +633,10 @@ export function TerminalShell() {
           open
           desktop={isDesktop}
           minimized={askMinimized}
-          otherOpen={shellOpen && !shellMinimized}
-          unread={askUnread}
-          onNewAnswer={() => {
-            if (askMinimizedRef.current) setAskUnread((count) => count + 1);
-          }}
-          onMinimize={() => setAskMinimized(true)}
-          onRestore={openAsk}
+          closing={askClosing}
+          onMinimize={minimizeAsk}
           onClose={closeAsk}
+          onExited={handleAskExited}
           onNavigate={(id) => {
             selectTab(id);
             closeAsk();

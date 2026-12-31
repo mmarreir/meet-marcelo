@@ -72,7 +72,7 @@ export function ProjectsTab() {
               <div className="aspect-video w-full">
                 <iframe
                   className="h-full w-full"
-                  src="https://www.youtube.com/embed/bLf7CNtLCJc?start=115"
+                  src="https://www.youtube-nocookie.com/embed/bLf7CNtLCJc?start=115"
                   title="Bambu Lab A1 mention"
                   loading="lazy"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -85,10 +85,10 @@ export function ProjectsTab() {
         </div>
       </section>
 
-      <section aria-label="Selected Code">
+      <section aria-label="Open Source">
         <div className="mb-5">
-          <p className="mono mb-1 text-xs uppercase tracking-[0.2em] text-accent">[05] SELECTED CODE</p>
-          <h3 className="text-2xl font-semibold sm:text-3xl">Selected Code</h3>
+          <p className="mono mb-1 text-xs uppercase tracking-[0.2em] text-accent">[05] OPEN SOURCE</p>
+          <h3 className="text-2xl font-semibold sm:text-3xl">Open Source</h3>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           <article className="panel p-5">
@@ -166,60 +166,6 @@ export function ProjectsTab() {
         </div>
       </section>
 
-      <footer className="border-t border-border/70 pt-6">
-        <div className="flex flex-col items-center gap-2 text-xs text-muted-foreground">
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <span className="mono">Marcelo Marreiros</span>
-            <span>•</span>
-            <a
-              href="https://github.com/mmarreir/meet-marcelo"
-              target="_blank"
-              rel="noreferrer"
-              className="mono inline-flex min-h-11 items-center gap-1 px-1 py-2 transition-colors hover:text-foreground"
-            >
-              meet-marcelo repo
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </a>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <a
-              href="https://nextjs.org/"
-              target="_blank"
-              rel="noreferrer"
-              className="mono inline-flex min-h-11 items-center px-1 py-2 transition-colors hover:text-foreground"
-            >
-              Next.js 16
-            </a>
-            <span>·</span>
-            <a
-              href="https://react.dev/"
-              target="_blank"
-              rel="noreferrer"
-              className="mono inline-flex min-h-11 items-center px-1 py-2 transition-colors hover:text-foreground"
-            >
-              React 19
-            </a>
-            <span>·</span>
-            <a
-              href="https://www.typescriptlang.org/"
-              target="_blank"
-              rel="noreferrer"
-              className="mono inline-flex min-h-11 items-center px-1 py-2 transition-colors hover:text-foreground"
-            >
-              TypeScript
-            </a>
-            <span>·</span>
-            <a
-              href="https://tailwindcss.com/"
-              target="_blank"
-              rel="noreferrer"
-              className="mono inline-flex min-h-11 items-center px-1 py-2 transition-colors hover:text-foreground"
-            >
-              Tailwind CSS
-            </a>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

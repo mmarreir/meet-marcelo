@@ -42,6 +42,8 @@ export const experience = [
       "Contributed to the Unifo Modularization Project for Sonae POS.",
       "Maintained Bazel builds, protobuf contracts, and gRPC integrations.",
       "Built internal static analysis and formatting tooling.",
+      "Advocated for moving the team from Qt Creator to VS Code and ran knowledge-transfer sessions on the new setup; most of the team now uses VS Code.",
+      "With two colleagues, piloted agentic development workflows during the modularization work, starting with Microsoft Copilot in VS Code.",
     ],
   },
   {

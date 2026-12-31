@@ -12,9 +12,9 @@ export const metadata: Metadata = {
   },
   description: "C++ backend engineer focused on Bazel, gRPC, distributed systems, and retail POS modernization.",
   icons: {
-    icon: [{ url: "/icon", type: "image/png" }],
-    shortcut: [{ url: "/icon", type: "image/png" }],
-    apple: [{ url: "/apple-icon", type: "image/png" }],
+    icon: [{ url: "/icon.png", type: "image/png" }],
+    shortcut: [{ url: "/icon.png", type: "image/png" }],
+    apple: [{ url: "/apple-icon.png", type: "image/png" }],
   },
 };
 

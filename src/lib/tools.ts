@@ -1,8 +1,3 @@
-// Deterministic client-side tools for Ask. No network, no model, no eval:
-// a safe recursive-descent parser plus pattern-based helpers. These run
-// before retrieval and generation, so arithmetic and lookups are instant
-// and always right.
-
 export type ToolResult = {
   text: string;
   action?: { label: string; href: string };
@@ -14,10 +9,8 @@ function formatNumber(value: number): string {
   return String(parseFloat(value.toPrecision(6)));
 }
 
-// --- Calculator -------------------------------------------------------------
-
 type Token =
-  | { kind: "number"; value: number }
+  | { kind: "number"; value: number; raw: string }
   | { kind: "op"; value: string };
 
 function tokenizeExpression(input: string): Token[] | null {
@@ -37,7 +30,7 @@ function tokenizeExpression(input: string): Token[] | null {
       }
       const value = Number(text);
       if (!Number.isFinite(value)) return null;
-      tokens.push({ kind: "number", value });
+      tokens.push({ kind: "number", value, raw: text });
       continue;
     }
     if ("+-*/%^()".includes(char)) {
@@ -47,7 +40,101 @@ function tokenizeExpression(input: string): Token[] | null {
     }
     return null;
   }
-  return tokens.length > 0 ? tokens : null;
+  return tokens.length > 0 && tokens.length <= 200 ? tokens : null;
+}
+
+const MAX_DEPTH = 50;
+const MAX_POWER_EXPONENT = 1000;
+const MAX_RESULT_DIGITS = 100;
+
+function evaluateExactIntegerArithmetic(tokens: Token[]): bigint | null {
+  let pos = 0;
+
+  function peekOp(...values: string[]): boolean {
+    const token = tokens[pos];
+    return token?.kind === "op" && values.includes(token.value);
+  }
+
+  function parseAtom(depth: number): bigint | null {
+    if (depth > MAX_DEPTH) return null;
+    const token = tokens[pos];
+    if (!token) return null;
+    if (token.kind === "number") {
+      if (!/^\d+$/.test(token.raw)) return null;
+      pos += 1;
+      try {
+        return BigInt(token.raw);
+      } catch {
+        return null;
+      }
+    }
+    if (token.kind === "op" && token.value === "-") {
+      pos += 1;
+      const value = parseAtom(depth + 1);
+      return value === null ? null : -value;
+    }
+    if (token.kind === "op" && token.value === "+") {
+      pos += 1;
+      return parseAtom(depth + 1);
+    }
+    if (token.kind === "op" && token.value === "(") {
+      pos += 1;
+      const value = parseExpr(depth + 1);
+      if (value === null || !peekOp(")")) return null;
+      pos += 1;
+      return value;
+    }
+    return null;
+  }
+
+  function parsePower(depth: number): bigint | null {
+    const base = parseAtom(depth);
+    if (base === null) return null;
+    if (peekOp("^")) {
+      pos += 1;
+      const exponent = parsePower(depth + 1);
+      if (exponent === null || exponent < 0 || exponent > MAX_POWER_EXPONENT) return null;
+      if (exponent > 0 && base !== BigInt(0) && base !== BigInt(1) && base !== BigInt(-1)) {
+        if (Number(exponent) * base.toString().length > MAX_RESULT_DIGITS) return null;
+      }
+      return base ** exponent;
+    }
+    return base;
+  }
+
+  function parseTerm(depth: number): bigint | null {
+    let value = parsePower(depth);
+    if (value === null) return null;
+    while (peekOp("*", "%")) {
+      const operator = tokens[pos].kind === "op" ? tokens[pos].value : "";
+      pos += 1;
+      const rhs = parsePower(depth + 1);
+      if (rhs === null) return null;
+      if (operator === "*") value *= rhs;
+      else {
+        if (rhs === BigInt(0)) return null;
+        value %= rhs;
+      }
+    }
+    return value;
+  }
+
+  function parseExpr(depth: number): bigint | null {
+    let value = parseTerm(depth);
+    if (value === null) return null;
+    while (peekOp("+", "-")) {
+      const operator = tokens[pos].kind === "op" ? tokens[pos].value : "";
+      pos += 1;
+      const rhs = parseTerm(depth + 1);
+      if (rhs === null) return null;
+      value = operator === "+" ? value + rhs : value - rhs;
+    }
+    return value;
+  }
+
+  const result = parseExpr(0);
+  if (result === null || pos !== tokens.length) return null;
+  return result;
 }
 
 function evaluateExpression(input: string): number | null {
@@ -61,7 +148,8 @@ function evaluateExpression(input: string): number | null {
     return token?.kind === "op" && values.includes(token.value);
   }
 
-  function parseAtom(): number | null {
+  function parseAtom(depth = 0): number | null {
+    if (depth > MAX_DEPTH) return null;
     const token = tokens[pos];
     if (!token) return null;
     if (token.kind === "number") {
@@ -70,16 +158,16 @@ function evaluateExpression(input: string): number | null {
     }
     if (token.kind === "op" && token.value === "-") {
       pos += 1;
-      const value = parseAtom();
+      const value = parseAtom(depth + 1);
       return value === null ? null : -value;
     }
     if (token.kind === "op" && token.value === "+") {
       pos += 1;
-      return parseAtom();
+      return parseAtom(depth + 1);
     }
     if (token.kind === "op" && token.value === "(") {
       pos += 1;
-      const value = parseExpr();
+      const value = parseExpr(depth + 1);
       if (value === null || !peekOp(")")) return null;
       pos += 1;
       return value;
@@ -87,25 +175,25 @@ function evaluateExpression(input: string): number | null {
     return null;
   }
 
-  function parsePower(): number | null {
-    const base = parseAtom();
+  function parsePower(depth = 0): number | null {
+    const base = parseAtom(depth);
     if (base === null) return null;
     if (peekOp("^")) {
       pos += 1;
-      const exponent = parsePower();
+      const exponent = parsePower(depth + 1);
       if (exponent === null) return null;
       return base ** exponent;
     }
     return base;
   }
 
-  function parseTerm(): number | null {
-    let value = parsePower();
+  function parseTerm(depth = 0): number | null {
+    let value = parsePower(depth);
     if (value === null) return null;
     while (peekOp("*", "/", "%")) {
       const operator = tokens[pos].kind === "op" ? tokens[pos].value : "";
       pos += 1;
-      const rhs = parsePower();
+      const rhs = parsePower(depth);
       if (rhs === null) return null;
       if (operator === "*") value *= rhs;
       else if (operator === "/") {
@@ -119,13 +207,13 @@ function evaluateExpression(input: string): number | null {
     return value;
   }
 
-  function parseExpr(): number | null {
-    let value = parseTerm();
+  function parseExpr(depth = 0): number | null {
+    let value = parseTerm(depth);
     if (value === null) return null;
     while (peekOp("+", "-")) {
       const operator = tokens[pos].kind === "op" ? tokens[pos].value : "";
       pos += 1;
-      const rhs = parseTerm();
+      const rhs = parseTerm(depth);
       if (rhs === null) return null;
       value = operator === "+" ? value + rhs : value - rhs;
     }
@@ -135,6 +223,17 @@ function evaluateExpression(input: string): number | null {
   const result = parseExpr();
   if (result === null || pos !== tokens.length) return null;
   return result;
+}
+
+function isDecimalFreeAndDivisionFree(input: string): boolean {
+  return !input.includes(".") && !input.includes("/");
+}
+
+function evaluateExactIntegerExpression(input: string): bigint | null {
+  if (!isDecimalFreeAndDivisionFree(input)) return null;
+  const tokenized = tokenizeExpression(input);
+  if (!tokenized) return null;
+  return evaluateExactIntegerArithmetic(tokenized);
 }
 
 function tryCalculator(query: string): ToolResult | null {
@@ -160,14 +259,14 @@ function tryCalculator(query: string): ToolResult | null {
     if (!match) continue;
     const expression = match[1].replace(/\bx\b/g, "*").replace(/\btimes\b/g, "*").replace(/\bdivided by\b/g, "/").replace(/\bplus\b/g, "+").replace(/\bminus\b/g, "-");
     if (!/^[0-9+\-*/%^().\s*]+$/.test(expression)) continue;
+    const exact = evaluateExactIntegerExpression(expression);
+    if (exact !== null) return { text: `${expression.trim()} = ${exact.toString()}.` };
     const value = evaluateExpression(expression);
     if (value === null) continue;
     return { text: `${expression.trim()} = ${formatNumber(value)}.` };
   }
   return null;
 }
-
-// --- Unit converter -----------------------------------------------------------
 
 const CONVERSIONS: Record<string, { to: Record<string, number | ((value: number) => number)>; label: string }> = {
   km: { to: { mi: 0.621371, miles: 0.621371 }, label: "km" },
@@ -205,8 +304,6 @@ function tryConverter(query: string): ToolResult | null {
   return { text: `${match[1]} ${entry.label} is ${formatNumber(result)} ${to === "°f" ? "°F" : to === "°c" ? "°C" : to}.` };
 }
 
-// --- Clock / date -------------------------------------------------------------
-
 function tryClock(query: string): ToolResult | null {
   const lower = query.toLowerCase();
   if (/\bwhat time is it\b|\bcurrent time\b|\btime now\b/.test(lower)) {
@@ -219,8 +316,6 @@ function tryClock(query: string): ToolResult | null {
   }
   return null;
 }
-
-// --- Random -------------------------------------------------------------------
 
 function tryRandom(query: string): ToolResult | null {
   const lower = query.toLowerCase();
@@ -244,9 +339,7 @@ function tryRandom(query: string): ToolResult | null {
   return null;
 }
 
-// --- Web search (no backend, so a link out) -----------------------------------
-
-function tryWebSearch(query: string): ToolResult | null {
+function tryWebSearchLinkOut(query: string): ToolResult | null {
   const lower = query.toLowerCase();
   const weatherMatch = lower.match(/weather (?:in|for|at) (.+)$/);
   if (/\bweather\b/.test(lower)) {
@@ -270,12 +363,18 @@ function tryWebSearch(query: string): ToolResult | null {
   return null;
 }
 
+const DETERMINISTIC_TOOLS: ReadonlyArray<(query: string) => ToolResult | null> = [
+  tryCalculator,
+  tryConverter,
+  tryClock,
+  tryRandom,
+  tryWebSearchLinkOut,
+];
+
 export function tryTool(query: string): ToolResult | null {
-  return (
-    tryCalculator(query) ??
-    tryConverter(query) ??
-    tryClock(query) ??
-    tryRandom(query) ??
-    tryWebSearch(query)
-  );
+  for (const tool of DETERMINISTIC_TOOLS) {
+    const result = tool(query);
+    if (result !== null) return result;
+  }
+  return null;
 }

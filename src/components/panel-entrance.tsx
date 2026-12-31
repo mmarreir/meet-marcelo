@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { animateDetailsToggle, staggerChildren } from "@/lib/animate";
+import { animateDetailsToggle } from "@/lib/animate";
 
 export function PanelEntrance({ children }: { children: ReactNode }) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -9,8 +9,6 @@ export function PanelEntrance({ children }: { children: ReactNode }) {
   useEffect(() => {
     const wrap = wrapRef.current;
     if (!wrap) return;
-    const root = (wrap.firstElementChild as HTMLElement | null) ?? wrap;
-    const tween = staggerChildren(root);
 
     const onToggle = (event: Event) => {
       const target = event.target;
@@ -22,10 +20,13 @@ export function PanelEntrance({ children }: { children: ReactNode }) {
     disclosures.forEach((details) => details.addEventListener("toggle", onToggle));
 
     return () => {
-      tween?.kill();
       disclosures.forEach((details) => details.removeEventListener("toggle", onToggle));
     };
   }, []);
 
-  return <div ref={wrapRef}>{children}</div>;
+  return (
+    <div ref={wrapRef} className="panel-enter">
+      {children}
+    </div>
+  );
 }

@@ -7,61 +7,6 @@ export function prefersReducedMotion(): boolean {
   );
 }
 
-export function animatePanelIn(panel: HTMLElement): void {
-  if (prefersReducedMotion()) {
-    gsap.set(panel, { clearProps: "all" });
-    return;
-  }
-  gsap.fromTo(
-    panel,
-    { opacity: 0, y: 8 },
-    { opacity: 1, y: 0, duration: 0.24, ease: "power2.out", overwrite: true },
-  );
-}
-
-export function animatePanelOut(panel: HTMLElement, done: () => void): void {
-  if (prefersReducedMotion()) {
-    gsap.set(panel, { clearProps: "all" });
-    done();
-    return;
-  }
-  gsap.to(panel, {
-    opacity: 0,
-    y: -8,
-    duration: 0.16,
-    ease: "power2.out",
-    overwrite: true,
-    onComplete: () => {
-      gsap.set(panel, { clearProps: "all" });
-      done();
-    },
-  });
-}
-
-export function staggerChildren(
-  container: HTMLElement,
-  options?: { stagger?: number; y?: number; duration?: number },
-): gsap.core.Tween | null {
-  const children = Array.from(container.children) as HTMLElement[];
-  if (children.length === 0) return null;
-  if (prefersReducedMotion()) {
-    gsap.set(children, { clearProps: "all" });
-    return null;
-  }
-  return gsap.fromTo(
-    children,
-    { opacity: 0, y: options?.y ?? 10 },
-    {
-      opacity: 1,
-      y: 0,
-      duration: options?.duration ?? 0.24,
-      stagger: options?.stagger ?? 0.03,
-      ease: "power2.out",
-      overwrite: true,
-    },
-  );
-}
-
 export function animateTabIndicator(indicator: HTMLElement, target: HTMLElement): void {
   if (prefersReducedMotion()) {
     gsap.set(indicator, { x: target.offsetLeft, width: target.offsetWidth });
