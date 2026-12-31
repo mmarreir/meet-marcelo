@@ -12,7 +12,7 @@ type CoreSkillsAutoLinkProps = {
   holdMs?: number;
 };
 
-export function CoreSkillsAutoLink({ skills, holdMs = 1400 }: CoreSkillsAutoLinkProps) {
+export function CoreSkillsAutoLink({ skills, holdMs = 260 }: CoreSkillsAutoLinkProps) {
   const [armedIndex, setArmedIndex] = useState<number | null>(null);
 
   function clearHold() {
@@ -33,13 +33,13 @@ export function CoreSkillsAutoLink({ skills, holdMs = 1400 }: CoreSkillsAutoLink
           rel="noreferrer"
           onMouseEnter={() => armHold(index)}
           onMouseLeave={clearHold}
-          className="group mono skill-chip relative overflow-hidden rounded-full border border-border bg-muted/80 px-3 py-1 text-xs transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          className="group mono skill-chip relative inline-flex min-h-11 items-center overflow-hidden border border-border bg-muted/80 px-3 py-2 text-xs transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           style={{ ["--hold-ms" as string]: `${holdMs}ms` }}
           title={`Click to open ${skill.label} docs`}
         >
           <span
             aria-hidden
-            className={`pointer-events-none absolute inset-0 rounded-full border border-accent/70 transition-[clip-path,opacity] duration-200 ${
+            className={`pointer-events-none absolute inset-0 border border-accent/70 transition-[clip-path,opacity] duration-200 ${
               armedIndex === index ? "opacity-100 skill-chip-progress" : "opacity-0 [clip-path:inset(0_100%_0_0)]"
             }`}
           />
