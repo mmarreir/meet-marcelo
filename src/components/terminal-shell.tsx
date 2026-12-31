@@ -559,13 +559,13 @@ export function TerminalShell() {
             href="https://github.com/mmarreir/meet-marcelo"
             target="_blank"
             rel="noreferrer"
-            className="mono inline-flex min-h-11 items-center gap-1 text-accent transition-colors hover:text-foreground"
+            className="mono hidden min-h-11 items-center gap-1 text-accent transition-colors hover:text-foreground md:inline-flex"
           >
             meet-marcelo repo
             <ArrowUpRight className="h-3.5 w-3.5" />
           </a>
           <span className="hidden sm:inline">HOST: meet-marcelo.vercel.app</span>
-          <span className="flex items-center gap-1">
+          <span className="hidden items-center gap-1 md:flex">
             <button
               type="button"
               onClick={() => void copySiteLink()}
